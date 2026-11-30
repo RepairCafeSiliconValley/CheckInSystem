@@ -1,6 +1,6 @@
 // Pure aggregation over raw attendee + work_order rows. No I/O, no React.
 //
-// Every number shown on the Queue, Admin and Metrics tabs comes from here, so
+// Every number shown on the Queue, Events and Metrics tabs comes from here, so
 // the three screens can't drift apart. Feed it the output of
 // fetchMetricsRows() from store.js.
 //

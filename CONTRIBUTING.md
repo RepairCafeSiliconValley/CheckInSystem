@@ -179,8 +179,11 @@ What this does: switches to `dev`, downloads the newest version, then creates an
 ### Step B — Make the edit (two ways — use whichever you like)
 
 The app's screens live in the `src/` folder:
-- `src/pages/` — the main screens (e.g. `CheckIn.jsx`, `Admin.jsx`, `FixerSubmit.jsx`).
-- `src/components/` — smaller reusable pieces (buttons, inputs, etc.).
+- `src/pages/` — the main screens (e.g. `CheckIn.jsx` for the client check-in form, `Ticket.jsx` for the page a ticket's QR code opens, `Events.jsx` for the admins' Events tab).
+- `src/components/` — smaller reusable pieces (buttons, inputs, the printed ticket, etc.).
+- `src/lib/constants.js` — the lists of categories, statuses, outcomes and reasons, and the waiver text.
+
+Not sure what a word in the app means (Checked-In, claim, item code…)? See the [glossary](./glossary.md).
 
 > Files ending in `.jsx` are **React** files. React is just a way of describing web pages using a mix of HTML-looking tags and JavaScript. You don't need to fully understand it — for text changes you can usually find the words you want to change and edit them directly.
 
@@ -190,7 +193,7 @@ Just describe what you want. Examples:
 
 > "On the check-in page, change the heading from 'Check In' to 'Welcome — Check In Your Item'."
 
-> "In `src/pages/CheckIn.jsx`, make the submit button say 'Add My Item' instead of 'Submit'."
+> "In `src/pages/CheckIn.jsx`, make the button under the items say 'Next' instead of 'Continue'."
 
 Claude Code will find the right file and make the edit. **Always review what it changed** — it'll show you the before/after. If it's not what you wanted, just say so: *"Actually, undo that and instead..."*
 
@@ -212,12 +215,12 @@ Click through to the screen you changed and confirm it looks right.
 
 ## 4. Checking your work (testing)
 
-This project doesn't have automatic tests, so "testing" means **you** click through the app and make sure nothing broke. Do these three things before sharing your work:
+For your change, "testing" mainly means **you** click through the app and make sure nothing broke. Do these three things before sharing your work:
 
 1. **Click through the workflow you touched** in the browser:
-   - Visitor check-in: open `http://localhost:5173/checkin?event=<some-event-id>` (ask for a DEV event id, or grab one from the Admin screen).
+   - Client check-in: open `http://localhost:5173/` while an event is open, or `http://localhost:5173/checkin?event=<some-event-id>` (ask for a DEV event id, or copy the check-in link from the Events tab).
    - Portal: open `http://localhost:5173/admin`. The shared volunteer password gets you the Queue and Metrics tabs; a Google sign-in as an admin adds Events and Admins.
-   - Fixer screen: open `http://localhost:5173/fix/<work-order-id>`.
+   - Ticket page (what fixers see when they scan a ticket): open `http://localhost:5173/fix/<work-order-id>`. A work-order id is in the "Work Order ID" column of the work-order CSV, which the Metrics tab exports.
 2. **Run the linter** — an automatic style/typo checker for code:
    ```bash
    npm run lint
@@ -229,6 +232,18 @@ This project doesn't have automatic tests, so "testing" means **you** click thro
    - Is the app still running without red errors? (Check the terminal and the browser's developer console.)
 
 If all good, you're ready to save and share. ✅
+
+### Optional: the automated tests
+
+The project also has automated tests that click through every page and check the database rules
+for you (`npm test`). You don't have to run them for your first changes — a maintainer can run
+them on your pull request. They need extra setup, because they run against a private copy of the
+database on your own computer instead of DEV: [Docker](https://www.docker.com), the
+[Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), and the
+steps under "Option A — local Supabase stack" in the [README](./README.md#option-a--local-supabase-stack-recommended).
+
+**Easy way — ask Claude Code:**
+> "Help me set up the local Supabase stack from the README and run `npm test`."
 
 ---
 

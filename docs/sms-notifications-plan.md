@@ -2,6 +2,31 @@
 
 Branch: `twilio-integration`
 
+> **As built, and changed since.** This feature shipped; the claim → "With Fixer" → text flow below
+> still holds. What has changed:
+>
+> - **One QR, not two.** Two codes made fixers choose between them, so the ticket now has a single
+>   QR that opens the **ticket page** (`src/pages/Ticket.jsx`). The page shows the claim form or the
+>   outcome form depending on the item's status. New tickets encode the short link `/T/<code>`
+>   (`src/lib/ticketLink.js`); `/claim/:id` and `/fix/:id` still open the same page for older
+>   tickets. `ClaimWorkOrder.jsx` and `FixerSubmit.jsx` no longer exist.
+> - **The message is per event.** The text comes from `events.text_message_template`
+>   (`supabase-migration-v9.sql`), edited on the Events tab with the tokens `[item_name]`,
+>   `[client_first_name]` and `[fixer_name]`. There is no fixed body in the function.
+> - **Texts need consent.** Check-in asks for the phone on its own step ("Get a text when it's your
+>   turn") and records `attendees.text_message_opt_in`. The function sends only if the event
+>   collects phones, a phone is on file, the client opted in, a template is set, and no earlier
+>   summons for the item still counts. The fixer can also claim without texting.
+> - **The desk can do it too.** "Assign to Fixer" on a printed item calls the same function, and
+>   "Add Back to Board" (`unclaim_work_order`) undoes a claim. Undoing marks the earlier summons as
+>   superseded (`sms_notifications.superseded_at`, `supabase-migration-v12.sql`) so the next claim
+>   can text again.
+> - **Labels:** the statuses this document calls "Pending Print" and "Waiting for Fixer" are now
+>   labelled **Submitted** and **Checked-In**, and "staff" (retired) means admins and volunteers.
+>
+> The Twilio sections (trial, A2P 10DLC registration, secrets) are the setup steps and are left
+> as written. The rest of this document is the original plan.
+
 ## Context
 
 Today, when a fixer is ready to start on an item, they take the paper ticket off the

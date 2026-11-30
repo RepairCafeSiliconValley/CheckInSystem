@@ -1,5 +1,24 @@
 # Work-order Status ↔ Outcome overhaul (Cancel + Not-Fixed reasons)
 
+> **As built, and changed since.** This is the design record for the overhaul; the core model
+> below (status says *whether* an item finished, outcome says *how*) still holds. What has changed:
+>
+> - **A fourth status, `assigned`** (label "With Fixer"), now sits between `pending_assignment`
+>   and `completed`. It is written only by the `claim-and-notify` Edge Function, when a fixer claims
+>   the ticket or the desk uses "Assign to Fixer". See `docs/sms-notifications-plan.md`.
+> - **Status labels** are now Submitted (`pending`), Checked-In (`pending_assignment`), With Fixer,
+>   Completed and Cancelled. Only the labels changed; the stored keys didn't.
+> - **Reasons:** "No Show" was renamed "Client left" (`supabase-metrics-migration.sql` backfills
+>   it), "Beyond scope of event" and "Not enough time" were added to the Not-Fixed reasons, and
+>   both lists gained **"Other"**, which reveals an optional note stored in `cancel_note` /
+>   `not_fixed_note` (`supabase-reason-notes-migration.sql`).
+> - **Files:** `FixerSubmit.jsx` became the ticket page (`src/pages/Ticket.jsx`); `Admin.jsx` and
+>   `StaffPortal.jsx` became the tabs of the one portal (`src/pages/Portal.jsx`); the stats that
+>   `fetchEventStats` computed now come from `src/lib/metrics.js`.
+>
+> For the current value lists, always read `src/lib/constants.js`. The rest of this document is
+> left as written.
+
 ## Why
 
 Previously a work order had a free-text `status` (`pending` → `pending_assignment` →
@@ -30,6 +49,8 @@ Key rules:
   was never printed, otherwise to `pending_assignment`.
 
 ### Value lists (single source of truth: `src/lib/constants.js`)
+
+The lists as they were when the overhaul shipped; they have changed since (see the note at the top).
 
 ```js
 OUTCOMES        = ["Fixed", "Diagnosed", "Not Fixed", "Taken Home"]   // all → completed
