@@ -413,7 +413,7 @@ export async function exportWorkOrdersCSV(events, scopeLabel) {
 
   const header = [
     "Event Name", "Event Date", "Event ID", "Work Order ID", "Code",
-    "Attendee ID", "Zip Code", "Volunteer",
+    "Attendee ID", "Zip Code", "Volunteer Client",
     "Item Name", "Category", "Priority", "Status", "Status Label", "Outcome",
     "Cancel Reason", "Cancel Note", "Not Fixed Reason", "Not Fixed Note", "Fixer", "Weight (kg)",
     "Created At", "Printed At", "Claimed At", "Completed At",
