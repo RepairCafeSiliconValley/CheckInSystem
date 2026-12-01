@@ -471,7 +471,7 @@ export async function exportAttendeesCSV(eventId, eventName) {
       : s;
   };
 
-  const header = "First Name,Last Name,Email,Phone,Zip Code,Volunteer,Newsletter,Text Message Consent,Checked In";
+  const header = "First Name,Last Name,Email,Phone,Zip Code,Volunteer Client,Newsletter,Text Message Consent,Submitted";
   const rows = data.map((a) =>
     [
       esc(a.first_name),

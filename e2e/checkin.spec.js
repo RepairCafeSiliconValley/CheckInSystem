@@ -112,7 +112,7 @@ test("skipping texts stores no phone and no consent, even if a number was typed"
   await field(page, "Cell Phone").fill("4085550101");
   await skipTextsBtn(page).click();
   await page.getByLabel("I have read and agree to the above waiver").check();
-  await page.getByRole("button", { name: "Check In" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
 
   await expect(page.getByText("Hi E2E Skipper, you're almost done!")).toBeVisible();
   const baseCode = (await page.getByText(/^[A-Z][0-9][A-Z]$/).textContent()).trim();
@@ -152,8 +152,8 @@ test("full check-in: waiver, back keeps the form, confirmation codes, data store
   await textMeBtn(page).click();
 
   await expect(page.getByRole("heading", { name: "Authorization & Waiver" })).toBeVisible();
-  const checkInBtn = page.getByRole("button", { name: "Check In" });
-  await expect(checkInBtn).toBeDisabled();
+  const submitBtn = page.getByRole("button", { name: "Submit" });
+  await expect(submitBtn).toBeDisabled();
 
   // Back from the waiver lands on the texting step with the answer kept, and
   // back again on the form with everything kept.
@@ -168,7 +168,7 @@ test("full check-in: waiver, back keeps the form, confirmation codes, data store
   await textMeBtn(page).click();
 
   await page.getByLabel("I have read and agree to the above waiver").check();
-  await checkInBtn.click();
+  await submitBtn.click();
 
   await expect(page.getByText("Hi E2E Alice, you're almost done!")).toBeVisible();
   const baseCode = (await page.getByText(/^[A-Z][0-9][A-Z]$/).textContent()).trim();
@@ -232,12 +232,12 @@ test("a failed submission shows an error and can be retried without duplicates",
   await page.getByLabel("I have read and agree to the above waiver").check();
 
   await page.route("**/rest/v1/rpc/checkin_visitor", (route) => route.abort());
-  await page.getByRole("button", { name: "Check In" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Something went wrong. Please try again.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Check In" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Submit" })).toBeEnabled();
 
   await page.unroute("**/rest/v1/rpc/checkin_visitor");
-  await page.getByRole("button", { name: "Check In" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Hi E2E Retry, you're almost done!")).toBeVisible();
   expect(await countAttendees(event.id, "E2E Retry")).toBe(1);
 });
