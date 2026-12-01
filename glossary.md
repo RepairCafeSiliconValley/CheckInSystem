@@ -154,7 +154,7 @@ label is display-only and can change without a migration.
 | **Uncategorized** | An item with no category. |
 | **Unrecognised values** | Values in the data that aren't in `constants.js`; listed after the canonical ones rather than dropped. |
 | **Summary text** | The plain-text copy of the Metrics screen for pasting into an email or newsletter. |
-| **Work-order CSV export** | Per-item export with no personal data (no name, email or phone). |
+| **Work-order CSV export** | Per-item export from the Metrics tab with no personal data (no name, email or phone). Includes the "Volunteer Client" flag. |
 | **Client export** | "Export Clients" on the Events tab: one row per client, with the "Volunteer Client" flag and the "Submitted" time. This one does contain personal data. |
 
 ## Data, security and environments
