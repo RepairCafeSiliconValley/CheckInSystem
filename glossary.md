@@ -32,6 +32,7 @@ for any of them.
 
 | Term | Meaning |
 |---|---|
+| **Repair Café / Repair Cafe** | The organisation's name, spelled both ways on screen today. "Repair Café" is in the waiver, the newsletter checkbox and the default text message; "Repair Cafe" is in the browser tab title, the logo's alt text and the landing page's event chooser. **Leave existing text as it is**: standardising was considered and judged not worth it for now (and the waiver's wording can't change without bumping `WAIVER_VERSION`). Code names, file names and URLs use plain `RepairCafe` / `repair-cafe`. |
 | **Event** (`events`) | One Repair Café session at a date and place. Everything else (attendees, work orders, metrics) hangs off an event. |
 | **Open / Closed** (`is_open`) | Whether the event accepts check-ins. New events start closed. "Open Check-In", "Close Check-In" and "Reopen Check-In" toggle it. |
 | **First opened** (`first_opened_at`) | Set by a trigger the first time an event is opened; decides whether the button says "Open" or "Reopen". |
