@@ -24,8 +24,8 @@ for any of them.
 | **Volunteer account** | The one shared Supabase Auth user, `volunteer@repaircafe.app` (`VOLUNTEER_ACCOUNT_EMAIL`), that the volunteer password signs in as. Recognised in SQL by `is_volunteer()` ("is this session the shared login?"), not to be confused with the column `attendees.is_volunteer`. |
 | **Admin** | An organizer with a personal Google login whose email is on the admin allowlist. Gets every tab, including Events and Admins. Recognised in SQL by `is_admin()`. |
 | **Fixer** | The volunteer who repairs an item. Fixers use the ticket page on their own phones without logging in; their name is typed as free text (`work_orders.fixer_name`). |
-| **Coordinator** | A volunteer working the front desk: approving items, printing tickets, recording outcomes. A job, not an access level; it survives in component names (`CoordinatorQueue`, `CoordinatorVisitorDetail`) and some UI text ("ask a coordinator"). |
-| **Front desk / check-in desk** | Where coordinators confirm a client's items and print tickets. "The desk" in code comments. |
+| **Coordinator** | Informal name for a volunteer working the check-in desk: approving items, printing tickets, recording outcomes. A job, not an access level, and **not used on screen**: there, always name the place, "the check-in desk" ("ask at the check-in desk"). Survives in code names (`CoordinatorQueue`, `CoordinatorVisitorDetail`) and comments. |
+| **Check-in desk** | Where volunteers confirm a client's items and print their tickets, finishing check-in. The on-screen name for it, used for clients ("bring your item to the check-in desk"), in the default text message, and for fixers on the ticket page. "The front desk" or "the desk" in docs and code comments. |
 | **Maintainer / project owner** | The people who review and merge pull requests and do `dev` → `main` releases. |
 
 ## Events
@@ -124,7 +124,7 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 | **Cancel reason** (`cancel_reason`) | Why an item was cancelled: Disallowed Item, Registration Closed, Mistake, Never Checked In, Client left, Languished, Other. |
 | **Languished** | Cancel reason: the item sat unclaimed until the event ended. |
 | **Other + note** (`cancel_note`, `not_fixed_note`) | Picking "Other" reveals an optional free-text note. Notes are exported, so they must not contain names or contact details. |
-| **Submit Repair Outcome / Record Outcome** | Recording an outcome: the fixer on the ticket page (`submit_fixer_outcome`), or a coordinator at the desk. |
+| **Submit Repair Outcome / Record Outcome** | Recording an outcome: the fixer on the ticket page (`submit_fixer_outcome`), or a volunteer at the check-in desk. |
 | **Edit Outcome / Undo Cancel** | Desk actions that reopen a completed or cancelled item. Undo returns it to Submitted if it was never printed, otherwise to Checked-In. |
 
 ## Portal and tabs
