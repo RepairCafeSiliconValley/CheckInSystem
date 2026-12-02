@@ -87,7 +87,7 @@ label is display-only and can change without a migration.
 | **Checked-In** | `pending_assignment` | Approved and printed; on the board waiting for a fixer. `printed_at` is stamped. |
 | **With Fixer** | `assigned` | A fixer has claimed it. Written only by the `claim-and-notify` Edge Function. `assigned_at` is stamped. |
 | **Completed** | `completed` | An outcome was recorded. `completed_at` is stamped. |
-| **Cancelled** | `canceled` | Taken out of the process before an outcome, with a cancel reason. `outcome` stays empty. |
+| **Cancelled** | `canceled` | Taken out of the process before an outcome, with a cancel reason. `outcome` stays empty. **Spelling:** "cancelled" in everything people read (screen text, docs, PR descriptions); `canceled` only for the stored status value and code names (`isCanceled`). "Cancellation" has a double L either way. |
 
 | Term | Meaning |
 |---|---|
