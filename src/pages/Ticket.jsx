@@ -261,7 +261,7 @@ export default function Ticket() {
         <Shell>
           <Notice emoji="🚫" title="Item Cancelled">
             <p style={bodyText}>
-              This item was canceled — there's nothing to do here. Please check
+              This item was cancelled — there's nothing to do here. Please check
               with the coordinator.
             </p>
           </Notice>

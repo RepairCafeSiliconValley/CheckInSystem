@@ -307,6 +307,8 @@ test("a cancelled item says there's nothing to do, without the cancel note", asy
   await updateWorkOrder(order.id, { status: "canceled", cancel_reason: "Other", cancel_note: "E2E secret note" });
   await page.goto(ticketPath(order.id));
   await expect(page.getByRole("heading", { name: "Item Cancelled" })).toBeVisible();
+  // On screen it's always "cancelled"; only the stored status is `canceled`.
+  await expect(page.getByText("This item was cancelled")).toBeVisible();
   await expect(page.getByText("E2E secret note")).toHaveCount(0);
   await expect(submit(page)).toHaveCount(0);
 });
