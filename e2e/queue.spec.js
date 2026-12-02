@@ -84,7 +84,7 @@ test("search matches name, email, phone, zip, code and item, case-insensitively"
   await checkIn(event.id, { firstName: "E2E Bob", zip: "94040", items: [{ name: "E2E Bike", description: "z" }] });
   await asVolunteer(`/admin?event=${event.id}`);
 
-  const search = page.getByPlaceholder("Search by name, email, phone, code, or item...");
+  const search = page.getByPlaceholder("Search by name, email, phone, ID, or item...");
   for (const q of ["e2e alice", "ALICE@EXAMPLE", "555010", "95035", `${a.baseCode}-1`.toLowerCase(), "toaster"]) {
     await search.fill(q);
     await expect(page.getByText("E2E Alice Tester")).toBeVisible();

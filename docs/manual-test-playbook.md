@@ -51,7 +51,7 @@ The tests check the print preview and stub out the browser's print call. They ca
 | # | Action | Expected result |
 | --- | --- | --- |
 | 2.1 | Admin → the QA event's QR badge. Scan the code with each phone's camera | Each phone opens the QA event's check-in form on the preview URL |
-| 2.2 | On the iPhone, check in client `QA Alice` with two items. On the Android phone, `QA Bob` with one | Both reach the confirmation screen with a letter-digit-letter client code ("Your code") and one item code per item |
+| 2.2 | On the iPhone, check in client `QA Alice` with two items. On the Android phone, `QA Bob` with one | Both reach the confirmation screen with a letter-digit-letter client ID ("Your ID") and one item ID per item |
 | 2.3 | Laptop, Queue tab: open Alice, set both categories, Approve & Print All Tickets, then Print | The print dialog shows 2 pages, one ticket per page, nothing cut off at the edges. On the thermal printer each ticket fits one label |
 | 2.4 | Read a printed ticket | Submitted time, priority badge, category, item, issue and "QA Alice T." are legible at arm's length. The QR is sharp |
 | 2.5 | Scan each ticket's QR with a phone | It opens `/T/<16-character code>` on the preview URL and shows the right item. The link is all upper case: check both the iPhone and the Android camera offer to open it as a link, not as plain text |

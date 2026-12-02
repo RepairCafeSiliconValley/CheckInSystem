@@ -73,7 +73,7 @@ function ConfirmationScreen({ data, onReset }) {
           marginBottom: 6,
         }}
       >
-        Your code
+        Your ID
       </div>
       <div
         style={{
