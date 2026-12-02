@@ -38,7 +38,7 @@ for any of them.
 | **Check-in QR code / check-in link** | The QR shown at the event entrance, pointing at `/checkin?event=<id>`. Shown and copied from the Events tab. |
 | **Max items per client** (`max_items`) | How many items a client can enter on the public check-in form (1–10, default 2). Does not limit items added at the desk. |
 | **Collect email / Collect phone / Record item weight** (`collect_email`, `collect_phone`, `collect_weight`) | Per-event switches for which fields the form and the desk show. |
-| **Text message template** (`text_message_template`) | The per-event SMS sent when an item is claimed. Placeholders: `[item_name]`, `[client_first_name]`, `[fixer_name]`. |
+| **Text message template** (`text_message_template`) | The per-event SMS sent when an item goes to a fixer (claimed or assigned). Placeholders: `[item_name]`, `[client_first_name]`, `[fixer_name]`. |
 | **Configure Event** | The Events-tab dialog for changing an event's settings after it's created. |
 
 ## Check-in
@@ -50,7 +50,7 @@ for any of them.
 | **Submitted** | The status label for `pending`: the client has pressed Submit on the form, but the desk hasn't printed the ticket. Also the time printed on the ticket and queue card (`submittedStamp()`), the "Submitted" column of the Export Clients CSV, and the start of "median submitted → done" in Metrics. |
 | **Waiver** (`waiver_acceptances`) | The "Authorization & Waiver" the client accepts during check-in. Each acceptance stores `WAIVER_VERSION`, the full text and a SHA-256 hash as an audit trail. Changing `WAIVER_SECTIONS` means bumping `WAIVER_VERSION`. |
 | **Newsletter opt-in** (`newsletter_opt_in`) | The client's choice to subscribe to the RCSV newsletter. |
-| **Text opt-in** (`text_message_opt_in`) | The client's consent, on the "Get a text when it's your turn" step, to be texted when their item is claimed. |
+| **Text opt-in** (`text_message_opt_in`) | The client's consent, on the "Get a text when it's your turn" step, to be texted when their item goes to a fixer. |
 | **Item limit** | See *Max items per client*. |
 
 ## Items, work orders and tickets
@@ -69,11 +69,11 @@ for any of them.
 | **Ticket** | The printed thermal slip for one item (72 mm wide): submitted time, `#priority`, category, item, issue, client name, client code and one QR. |
 | **Ticket code** | The first 16 hex digits of the work order's UUID. The ticket QR encodes `/T/<CODE>` in upper case so the QR is small and scans reliably. Turned back into the id by `resolve_ticket_code`. Not the same as the item code. |
 | **Ticket page** (`Ticket.jsx`) | The page a ticket's QR opens: `/T/:code`, or `/fix/:id` and `/claim/:id` for older tickets with the full UUID. It shows the claim form or the outcome form depending on the item's status. Client level; no login. |
-| **The board** | The physical board where printed tickets wait for a fixer to take them. "Put this item back on the board" undoes a claim. |
+| **The board** | The physical board where printed tickets wait for a fixer to take them. "Put this item back on the board" undoes a claim or an assignment. |
 | **Approve & Print** | The desk action that approves a client's pending items and prints their tickets. Prints only the items it just approved. |
 | **Reprint** | Prints every Checked-In ticket for the client again. |
 | **Add one more item** | The desk adding an item for a client after check-in (`add_extra_work_order`). Not limited by max items. |
-| **Text flag** | The filled speech-bubble glyph beside `#priority` on a ticket, meaning this client will get a text when the item is claimed. |
+| **Text flag** | The filled speech-bubble glyph beside `#priority` on a ticket, meaning this client will get a text when the item goes to a fixer. |
 | **V pill** | The black "V" printed after the client's name when they are a volunteer client. |
 
 ## Item status (where the item is)
@@ -85,7 +85,7 @@ label is display-only and can change without a migration.
 |---|---|---|
 | **Submitted** | `pending` | Submitted by the client on their phone; ticket not printed yet. |
 | **Checked-In** | `pending_assignment` | Approved and printed; on the board waiting for a fixer. `printed_at` is stamped. |
-| **With Fixer** | `assigned` | A fixer has claimed it. Written only by the `claim-and-notify` Edge Function. `assigned_at` is stamped. |
+| **With Fixer** | `assigned` | A fixer has it, whether they claimed it or the desk assigned it. Written only by the `claim-and-notify` Edge Function. `assigned_at` is stamped. |
 | **Completed** | `completed` | An outcome was recorded. `completed_at` is stamped. |
 | **Cancelled** | `canceled` | Taken out of the process before an outcome, with a cancel reason. `outcome` stays empty. **Spelling:** "cancelled" in everything people read (screen text, docs, PR descriptions); `canceled` only for the stored status value and code names (`isCanceled`). "Cancellation" has a double L either way. |
 
@@ -99,12 +99,15 @@ label is display-only and can change without a migration.
 
 ## Claiming and assigning
 
+Two verbs for two people, one result: a fixer **claims** an item for themselves; the desk **assigns** it to a fixer. Either way the item is **With Fixer**. Where the screen describes the result rather than the action, say "with" ("With Maria", "already with Maria"), not "claimed by".
+
 | Term | Meaning |
 |---|---|
 | **Claim** | A fixer scanning the ticket QR, typing their name, and starting work. Moves the item to With Fixer and, if the client opted in and the event has a template, texts the client. Buttons: "Claim & text client", "Claim without texting", "Claim this item". |
-| **Assign to Fixer** | The same thing done from the desk for a printed item ("Assign & text client", "Assign without texting"). Calls the same Edge Function via `claimAndNotify`. |
-| **Summon** | The SMS that calls a client over when their item is claimed. Stored in `sms_notifications` with `message_type = 'summon'`; sent at most once per item. |
-| **Add Back to Board / unclaim** | Undoing a claim from the desk (`unclaim_work_order`): clears the fixer and returns the item to Checked-In. |
+| **Assign to Fixer** | The desk giving a printed item to a fixer who took the ticket without scanning it ("Assign & text client", "Assign without texting"; then "Assigned to Maria."). Calls the same Edge Function via `claimAndNotify`, so the result is the same as a claim. |
+| **Claimed At** (`assigned_at`) | When the item went to a fixer, by claim or assignment. A column in the work-order CSV; the name stays "Claimed At" so existing spreadsheets keep working. |
+| **Summon** | The SMS that calls a client over when their item goes to a fixer. Stored in `sms_notifications` with `message_type = 'summon'`; sent at most once per item. |
+| **Add Back to Board / unclaim** | Undoing a claim or assignment from the desk (`unclaim_work_order`): clears the fixer and returns the item to Checked-In. |
 | **`claim-and-notify`** | The Supabase Edge Function that does a claim and sends the Twilio SMS. The only server-side code besides SQL. |
 
 ## Outcomes and reasons
