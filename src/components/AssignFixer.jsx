@@ -19,7 +19,7 @@ export default function AssignFixer({ canTextClient, onAssign }) {
   const nameMissing = !fixerName.trim();
 
   const assign = async (sendText) => {
-    setPending(sendText ? "text" : "quiet");
+    setPending(sendText && canTextClient ? "text" : "quiet");
     try {
       await onAssign(fixerName.trim(), sendText);
     } finally {
@@ -52,9 +52,11 @@ export default function AssignFixer({ canTextClient, onAssign }) {
             {pending === "text" ? "Assigning…" : "Assign & text client"}
           </Button>
         )}
+        {/* Alone, it asks for a text anyway so the banner names the real
+            reason (no_consent, no_phone, messaging_off); see ClaimPanel. */}
         <Button
           variant={canTextClient ? "secondary" : "primary"}
-          onClick={() => assign(false)}
+          onClick={() => assign(!canTextClient)}
           disabled={busy || nameMissing}
           style={buttonStyle}
         >

@@ -241,7 +241,9 @@ export async function submitFixerOutcome(workOrderId, fixerName, outcome, notFix
 // server-side — the browser never sees it. Returns { ok, status, texted, reason }.
 // sendText is the fixer's explicit choice between the ticket page's two claim
 // buttons. The Edge Function defaults it to true when absent, so the claim
-// still texts for any caller that doesn't pass it.
+// still texts for any caller that doesn't pass it. When the client can't be
+// texted there is only one button, and it passes true: the function's gates
+// stop the send and its reason says why, rather than "not_requested".
 // The desk uses this too, to claim an item on a fixer's behalf (the visitor
 // detail screen's "Assign to Fixer"), so it stays the only writer of
 // 'assigned'. The function ignores the portal's session token.
