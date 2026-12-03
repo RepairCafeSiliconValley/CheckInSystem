@@ -42,7 +42,7 @@ export default function ClaimPanel({ workOrder, clientName, onClaimed }) {
   const nameMissing = !fixerName.trim();
 
   const claim = async (sendText) => {
-    setPending(sendText ? "text" : "quiet");
+    setPending(sendText && canTextClient ? "text" : "quiet");
     setError(null);
     try {
       const res = await claimAndNotify(workOrder.id, fixerName, { sendText });
@@ -87,9 +87,14 @@ export default function ClaimPanel({ workOrder, clientName, onClaimed }) {
               {pending === "text" ? "Claiming…" : "Claim & text client"}
             </Button>
           )}
+          {/* With one button there is no choice to report, so it asks for a
+              text anyway: the function applies the same gates as
+              can_text_client, never sends, and returns the real reason
+              (no_consent, no_phone, messaging_off) for the banner instead of
+              not_requested. */}
           <Button
             variant={canTextClient ? "secondary" : "primary"}
-            onClick={() => claim(false)}
+            onClick={() => claim(!canTextClient)}
             disabled={busy || nameMissing}
           >
             {pending === "quiet"
