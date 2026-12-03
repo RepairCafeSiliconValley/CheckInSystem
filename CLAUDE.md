@@ -30,6 +30,14 @@ What the browser tests can't reach still needs a manual click-through, listed in
 - Branching: branch off `dev` as `feature/...`, PR into `dev`. `dev` → `main` is a release PR done by maintainers. Merging to `main` deploys Production on Vercel with the PROD keys; everything else deploys Preview against DEV.
 - `supabase-seed.sql` truncates the four event tables and reseeds mock data, then adds the default admins to `admin_allowlist` (the admin tables are not truncated; emails that are already admins are skipped). DEV and local only.
 
+## Terminology
+
+`glossary.md` is the agreed vocabulary of the app: what each word on screen means, and the code or database name behind it. Follow it in UI text, docs, code comments, commit messages and PR descriptions.
+
+- Use the glossary's word, not a synonym. For example, write "client", not "visitor" or "attendee", and "volunteer client" for the `attendees.is_volunteer` flag. Code and database names the glossary lists (`attendees`, `CoordinatorVisitorDetail`, `pending_assignment`) stay as they are unless the change is to rename them.
+- When a change adds a term, or changes what a term means or how it appears on screen, update `glossary.md` in the same PR.
+- If the word you need isn't in the glossary, or the glossary seems to conflict with the code, ask instead of inventing a new word or picking one silently.
+
 ## Architecture
 
 React 19 + Vite SPA, React Router v7, Supabase (Postgres + Auth + Realtime), hosted on Vercel (`vercel.json` rewrites all paths to `index.html`). Styling is **inline CSS only** — no Tailwind, no CSS modules, no stylesheets.
