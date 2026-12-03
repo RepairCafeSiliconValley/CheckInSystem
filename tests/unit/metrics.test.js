@@ -1,4 +1,4 @@
-// Unit tests for src/lib/metrics.js, the one place every Queue, Admin and
+// Unit tests for src/lib/metrics.js, the one place every Queue, Events and
 // Metrics number comes from. Plain node:test, no browser or database:
 //
 //   npm run test:unit

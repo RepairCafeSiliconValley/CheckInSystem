@@ -14,14 +14,14 @@ export const CATEGORIES = [
 // Work-order statuses, in pipeline order. `key` is the value stored in the DB;
 // `label` is the only thing ever shown to a human. Renaming a label here is
 // display-only and needs no migration.
-//   pending            — checked in, ticket not printed yet
-//   pending_assignment — ticket printed, waiting for a fixer
-//   assigned           — a fixer scanned the claim QR and started work
+//   pending            — the client submitted it; ticket not printed yet
+//   pending_assignment — the desk printed its ticket; waiting for a fixer
+//   assigned           — claimed: a fixer scanned the ticket, or the desk used
+//                        "Assign to Fixer"
 //   completed          — an outcome was recorded
 //   canceled           — left before it was worked (reason in cancel_reason)
-// 'assigned' is written by the claim-and-notify Edge Function (see the
-// twilio-integration branch), not by this app directly. It reads as a harmless
-// zero anywhere that flow isn't in use.
+// 'assigned' is written only by the claim-and-notify Edge Function, never by a
+// direct table update from this app.
 export const STATUSES = [
   { key: "pending", label: "Submitted", color: "#b54708", bg: "#fef6ee" },
   { key: "pending_assignment", label: "Checked-In", color: "#1e3a6e", bg: "#eef2f8" },
@@ -42,7 +42,8 @@ export const OUTCOME_COLORS = {
 };
 
 // Canceling (status='canceled', outcome stays NULL) records one of these reasons.
-// Volunteer-only; a coordinator can cancel at any point before an outcome is recorded.
+// Only from the portal (volunteer or admin), never the public ticket page; an
+// item can be cancelled at any point before an outcome is recorded.
 export const CANCEL_REASONS = [
   "Disallowed Item",
   "Registration Closed",
