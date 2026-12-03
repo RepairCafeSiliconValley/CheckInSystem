@@ -432,7 +432,7 @@ export default function Metrics({ initialEventId, onOpenQueueForEvent }) {
                 items/client
               </span>
               <span style={{ opacity: m.clients.volunteers ? 1 : 0.4 }}>
-                {m.clients.volunteers} volunteers
+                {plural(m.clients.volunteers, "volunteer client")}
               </span>
               <span style={{ opacity: m.clients.newsletter ? 1 : 0.4 }}>
                 {m.clients.newsletter} newsletter (

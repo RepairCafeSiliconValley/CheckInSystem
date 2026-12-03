@@ -546,7 +546,7 @@ export default function CoordinatorVisitorDetail({
               color: "#344054",
             }}
           >
-            Volunteer
+            Client is a volunteer
           </Checkbox>
           {attendee.is_volunteer && (
             <span
