@@ -125,7 +125,7 @@ export default function WaiverStep({
       )}
 
       <Button onClick={onAccept} disabled={!agreed || submitting}>
-        {submitting ? "Submitting..." : "Check In"}
+        {submitting ? "Submitting..." : "Submit"}
       </Button>
 
       <div style={{ textAlign: "center", marginTop: 12 }}>
