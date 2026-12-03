@@ -18,12 +18,12 @@ test("create an event: required fields, defaults reset, listed closed", async ({
   await expect(create).toBeDisabled();
   await page.getByLabel("Event Name").fill(name);
   await page.getByLabel("Location").fill("E2E Lab");
-  await page.getByLabel("Max Items per Visitor").fill("3");
+  await page.getByLabel("Max Items per Client").fill("3");
   await page.getByLabel("Record item weight (kg)").check();
   await create.click();
 
   await expect(page.getByLabel("Event Name")).toHaveValue("");
-  await expect(page.getByLabel("Max Items per Visitor")).toHaveValue("2");
+  await expect(page.getByLabel("Max Items per Client")).toHaveValue("2");
   await expect(page.getByLabel("Record item weight (kg)")).not.toBeChecked();
   const card = eventCard(page, name);
   // New events start closed; a never-opened event offers "Open", not "Reopen".
@@ -53,7 +53,7 @@ test("the QR modal shows the check-in link and copies it", async ({ page, event,
 test("configure: max items clamps to 1-10, cancel discards, save persists", async ({ page, event, asAdmin }) => {
   await asAdmin("/admin?tab=events");
   const configure = () => eventCard(page, event.name).getByRole("button", { name: "Configure Event" }).click();
-  const max = () => page.getByLabel("Max Items per Visitor").last();
+  const max = () => page.getByLabel("Max Items per Client").last();
 
   await configure();
   await max().fill("15");
