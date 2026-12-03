@@ -126,7 +126,7 @@ test("work-order CSV: one row per item, the right columns, no personal data", as
   const csv = await readFile(await download.path(), "utf8");
   const [header, ...rows] = csv.trim().split("\n");
   expect(header.split(",")).toEqual([
-    "Event Name", "Event Date", "Event ID", "Work Order ID", "Code",
+    "Event Name", "Event Date", "Event ID", "Work Order ID", "Item ID",
     "Attendee ID", "Zip Code", "Volunteer",
     "Item Name", "Category", "Priority", "Status", "Status Label", "Outcome",
     "Cancel Reason", "Cancel Note", "Not Fixed Reason", "Not Fixed Note", "Fixer", "Weight (kg)",

@@ -234,7 +234,7 @@ export default function CoordinatorQueue({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, email, phone, code, or item..."
+          placeholder="Search by name, email, phone, ID, or item..."
           style={{
             width: "100%",
             padding: "11px 14px",

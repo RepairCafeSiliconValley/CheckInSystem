@@ -171,6 +171,7 @@ test("full check-in: waiver, back keeps the form, confirmation codes, data store
   await checkInBtn.click();
 
   await expect(page.getByText("Hi E2E Alice, you're almost done!")).toBeVisible();
+  await expect(page.getByText("Your ID", { exact: true })).toBeVisible();
   const baseCode = (await page.getByText(/^[A-Z][0-9][A-Z]$/).textContent()).trim();
   await expect(page.getByText(`${baseCode}-1`)).toBeVisible();
   await expect(page.getByText(`${baseCode}-2`)).toBeVisible();
