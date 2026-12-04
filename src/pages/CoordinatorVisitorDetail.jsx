@@ -24,6 +24,25 @@ import {
   fetchWorkOrderClaim,
 } from "../lib/store";
 
+// Blank weight means "not weighed" — store NULL rather than 0. Anything
+// unparseable also becomes NULL so NaN can never reach the numeric column.
+function parseWeight(v) {
+  if (v === "" || v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// An item's editable fields as they would be written to work_orders.
+function itemFields(e) {
+  return {
+    item_name: e.item_name.trim(),
+    category: e.category,
+    description: e.description.trim(),
+    fixer_name: e.fixer_name.trim(),
+    weight_kg: parseWeight(e.weight_kg),
+  };
+}
+
 // Collapses an open action panel back to the button stack. Same de-emphasised
 // link the cancel picker has always used, shared by all the panels.
 function NeverMind({ onClick }) {
@@ -110,6 +129,11 @@ export default function CoordinatorVisitorDetail({
   const attZipCodeRef = useRef("");
   const itemEditsRef = useRef({});
   const ordersRef = useRef([]);
+  // Per item, the field values last loaded from or written to the database.
+  // Saves send only the fields that differ, so a value someone else changed
+  // while this screen was open (a fixer claiming by QR sets fixer_name) isn't
+  // overwritten with the stale copy shown here.
+  const itemSavedRef = useRef({});
 
   // Synced after every commit, before the browser can fire the next blur.
   useLayoutEffect(() => {
@@ -137,15 +161,18 @@ export default function CoordinatorVisitorDetail({
     setAttPhone(att.phone || "");
     setAttZipCode(att.zip_code || "");
     const edits = {};
+    const saved = {};
     wo.forEach((w) => {
       edits[w.id] = {
-        item_name: w.item_name,
+        item_name: w.item_name || "",
         category: w.category,
-        description: w.description,
+        description: w.description || "",
         fixer_name: w.fixer_name || "",
         weight_kg: w.weight_kg ?? "",
       };
+      saved[w.id] = itemFields(edits[w.id]);
     });
+    itemSavedRef.current = saved;
     setItemEdits(edits);
   };
 
@@ -232,27 +259,27 @@ export default function CoordinatorVisitorDetail({
     }
   };
 
-  // Blank weight means "not weighed" — store NULL rather than 0. Anything
-  // unparseable also becomes NULL so NaN can never reach the numeric column.
-  const parseWeight = (v) => {
-    if (v === "" || v == null) return null;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
+  // Writes only the fields of one item edited here since they were loaded or
+  // last saved (see itemSavedRef). Returns whether anything was written.
+  const saveItemChanges = async (woId) => {
+    const e = itemEditsRef.current[woId];
+    if (!e) return false;
+    const next = itemFields(e);
+    const saved = itemSavedRef.current[woId] || {};
+    const changes = {};
+    for (const [field, value] of Object.entries(next)) {
+      if (value !== saved[field]) changes[field] = value;
+    }
+    if (Object.keys(changes).length === 0) return false;
+    await updateWorkOrder(woId, changes);
+    itemSavedRef.current[woId] = { ...saved, ...changes };
+    return true;
   };
 
   // Save only a single work order (on blur or category change)
   const saveWorkOrder = async (woId) => {
-    const e = itemEditsRef.current[woId];
-    if (!e) return;
     try {
-      await updateWorkOrder(woId, {
-        item_name: e.item_name.trim(),
-        category: e.category,
-        description: e.description.trim(),
-        fixer_name: e.fixer_name.trim(),
-        weight_kg: parseWeight(e.weight_kg),
-      });
-      showSaved();
+      if (await saveItemChanges(woId)) showSaved();
     } catch (err) {
       console.error("Failed to save work order:", err);
     }
@@ -269,16 +296,7 @@ export default function CoordinatorVisitorDetail({
         zip_code: attZipCodeRef.current.trim(),
       });
       for (const wo of ordersRef.current) {
-        const e = itemEditsRef.current[wo.id];
-        if (e) {
-          await updateWorkOrder(wo.id, {
-            item_name: e.item_name.trim(),
-            category: e.category,
-            description: e.description.trim(),
-            fixer_name: e.fixer_name.trim(),
-            weight_kg: parseWeight(e.weight_kg),
-          });
-        }
+        await saveItemChanges(wo.id);
       }
     } catch (err) {
       console.error("Failed to save:", err);
