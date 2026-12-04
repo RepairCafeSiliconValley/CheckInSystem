@@ -14,7 +14,7 @@ test("an admin signing in gets every tab in one bar", async ({ page, admin, asAd
   await asAdmin("/admin");
   await expect(page.getByText(`${admin.name} (admin)`)).toBeVisible();
   for (const tab of ADMIN_TABS) {
-    await expect(page.getByRole("button", { name: tab })).toBeVisible();
+    await expect(page.getByRole("button", { name: tab, exact: true })).toBeVisible();
   }
   // The tokens are gone from the address bar.
   await expect(page).not.toHaveURL(/access_token/);
@@ -23,10 +23,10 @@ test("an admin signing in gets every tab in one bar", async ({ page, admin, asAd
 test("an admin moves between every tab without signing in again", async ({ page, admin, asAdmin }) => {
   await asAdmin("/admin");
   for (const tab of ["Events", "Admins", "Metrics", "Queue", "Events"]) {
-    await page.getByRole("button", { name: tab }).click();
+    await page.getByRole("button", { name: tab, exact: true }).click();
     // Still signed in, and still holding the whole tab bar.
     await expect(page.getByText(`${admin.name} (admin)`)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Admins" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Admins", exact: true })).toBeVisible();
   }
   await expect(gate(page)).toHaveCount(0);
 });
@@ -34,8 +34,8 @@ test("an admin moves between every tab without signing in again", async ({ page,
 test("the volunteer account gets only Queue and Metrics", async ({ page, asVolunteer }) => {
   await asVolunteer("/admin");
   await expect(page.getByText("Volunteer account")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Queue" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Metrics" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Queue", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Metrics", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Events" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Admins" })).toHaveCount(0);
   // Logout is the only thing beside the identity: an admin on this device
@@ -49,7 +49,7 @@ for (const tab of ["events", "admins"]) {
     await asVolunteer(`/admin?tab=${tab}`);
     await expect(page.getByText("Volunteer account")).toBeVisible();
     // Hidden isn't enough: the tab must not open, and its page must not render.
-    await expect(page.getByRole("button", { name: "Queue" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("button", { name: "Queue", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Admins" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Create Event" })).toHaveCount(0);
   });
@@ -58,7 +58,7 @@ for (const tab of ["events", "admins"]) {
 test("an admin's ?tab= opens that tab", async ({ page, asAdmin }) => {
   await asAdmin("/admin?tab=admins");
   await expect(page.getByRole("heading", { name: "Admins", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Admins" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Admins", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("a disabled admin is refused and told why", async ({ page }) => {
