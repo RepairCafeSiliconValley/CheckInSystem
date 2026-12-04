@@ -218,6 +218,27 @@ test("assigning doesn't overwrite a fixer who claimed by QR meanwhile", async ({
   expect(await getWorkOrder(id)).toMatchObject({ status: "assigned", fixer_name: "E2E Scanner" });
 });
 
+// Leaving the client saves the screen's edits; it must write only what was
+// edited here, not the stale blank fixer name it loaded before the QR claim.
+test("going back after a QR claim keeps the fixer's name and saves edits", async ({ page, event, asVolunteer }) => {
+  const v = await checkIn(event.id, { firstName: "E2E Backed" });
+  const id = v.orders[0].id;
+  await markPrinted(id);
+  await openVisitor(page, asVolunteer, event.id, "E2E Backed Tester");
+
+  // The fixer scans the ticket while the desk is fixing a typo.
+  await updateWorkOrder(id, { status: "assigned", fixer_name: "E2E Scanner", assigned_at: new Date().toISOString() });
+  await page.getByLabel("Item Name").fill("E2E Edited Lamp");
+  await page.getByRole("button", { name: "← Queue" }).click();
+  await expect(page.getByText("E2E Backed Tester")).toBeVisible();
+
+  expect(await getWorkOrder(id)).toMatchObject({
+    status: "assigned",
+    fixer_name: "E2E Scanner",
+    item_name: "E2E Edited Lamp",
+  });
+});
+
 // Known gap (playbook "known gaps"): submit_fixer_outcome only refuses
 // completed items, so a fixer page left open can overwrite a cancel. This pins
 // the intended rule and is expected to fail until the RPC is fixed; Playwright

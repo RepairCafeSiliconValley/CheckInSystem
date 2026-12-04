@@ -57,7 +57,7 @@ for (const tab of ["events", "admins"]) {
 
 test("an admin's ?tab= opens that tab", async ({ page, asAdmin }) => {
   await asAdmin("/admin?tab=admins");
-  await expect(page.getByRole("heading", { name: "Admins" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admins", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Admins" })).toHaveAttribute("aria-current", "page");
 });
 
