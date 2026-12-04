@@ -28,8 +28,8 @@ test("volunteer password gate: wrong, then right, then reload and logout", async
   await password.fill(localVolunteerPassword());
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByText("Volunteer account")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Queue" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Metrics" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Queue", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Metrics", exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("Volunteer account")).toBeVisible();
