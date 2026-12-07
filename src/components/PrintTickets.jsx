@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Button from "./Button";
-import TicketCodeBadge, { TICKET_CODE_BADGE_MODE, VolunteerPill } from "./TicketCodeBadge";
+import TicketCodeBadge, {
+  TICKET_CODE_BADGE_MODE,
+  VolunteerPill,
+} from "./TicketCodeBadge";
 import { formatClockTime } from "../lib/metrics";
 import { ticketUrl } from "../lib/ticketLink";
 import { wasPrinted } from "../lib/printing";
@@ -77,7 +80,10 @@ export default function PrintTickets({
     Object.fromEntries(workOrders.map((wo) => [wo.id, wasPrinted(wo)])),
   );
   const markAllPrinted = useCallback(
-    () => setPrintedBefore(Object.fromEntries(workOrders.map((wo) => [wo.id, true]))),
+    () =>
+      setPrintedBefore(
+        Object.fromEntries(workOrders.map((wo) => [wo.id, true])),
+      ),
     [workOrders],
   );
 
@@ -99,14 +105,20 @@ export default function PrintTickets({
         setPrinted(true);
         markAllPrinted();
         const n = results.length;
-        setMessage({ kind: "ok", text: `Sent ${n} ${n === 1 ? "ticket" : "tickets"} to the printer.` });
+        setMessage({
+          kind: "ok",
+          text: `Sent ${n} ${n === 1 ? "ticket" : "tickets"} to the printer.`,
+        });
       }
     } else {
       // The browser dialog prints whether or not printed_at was saved: the
       // ticket matters more at the desk than the record.
       setPrinted(true);
       if (failure) {
-        setMessage({ kind: "error", text: `Printed, but the print wasn't recorded: ${failure}` });
+        setMessage({
+          kind: "error",
+          text: `Printed, but the print wasn't recorded: ${failure}`,
+        });
       }
       // The dialog prints the page as it is now, so REPRINT only turns on
       // after it, ready for the next press.
@@ -324,7 +336,7 @@ export default function PrintTickets({
             }}
           >
             <TicketCodeBadge
-              code={wo.code?.split("-")[0]}
+              code={wo.code}
               mode={TICKET_CODE_BADGE_MODE.COMPACT}
             />
             <div
