@@ -1,7 +1,10 @@
 import { useCallback, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Button from "./Button";
-import TicketCodeBadge, { TICKET_CODE_BADGE_MODE, VolunteerPill } from "./TicketCodeBadge";
+import TicketCodeBadge, {
+  TICKET_CODE_BADGE_MODE,
+  VolunteerPill,
+} from "./TicketCodeBadge";
 import { formatClockTime } from "../lib/metrics";
 import { ticketUrl } from "../lib/ticketLink";
 
@@ -221,7 +224,7 @@ export default function PrintTickets({
             }}
           >
             <TicketCodeBadge
-              code={wo.code?.split("-")[0]}
+              code={wo.code}
               mode={TICKET_CODE_BADGE_MODE.COMPACT}
             />
             <div
