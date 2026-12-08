@@ -167,7 +167,7 @@ test("attendee CSV from the Events tab has one row per client with newsletter fl
   await card.getByRole("button", { name: "Export Clients" }).click();
   const csv = await readFile(await (await downloadPromise).path(), "utf8");
   const [header, ...rows] = csv.trim().split("\n");
-  expect(header).toBe("First Name,Last Name,Email,Phone,Zip Code,Volunteer,Newsletter,Text Message Consent,Checked In");
+  expect(header).toBe("First Name,Last Name,Email,Phone,Zip Code,Volunteer,Newsletter,Text Message Consent,Submitted");
   expect(rows).toHaveLength(2);
   expect(rows.find((r) => r.startsWith("E2E Alice"))).toContain("alice@example.com,,95035,No,Yes");
   expect(rows.find((r) => r.startsWith("E2E Bob"))).toContain(",No,No,");

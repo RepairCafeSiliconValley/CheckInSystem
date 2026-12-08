@@ -472,7 +472,7 @@ export default function Metrics({ initialEventId, onOpenQueueForEvent }) {
                   borderTop: "1px solid #e4e7ec",
                 }}
               >
-                median check-in → done:{" "}
+                median submitted → done:{" "}
                 {formatDuration(m.timing.medianCheckinToDone)}
                 {m.timing.sampleSize ? ` (n=${m.timing.sampleSize})` : ""}
               </div>
