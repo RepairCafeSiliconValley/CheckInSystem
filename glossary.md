@@ -19,8 +19,8 @@ for any of them.
 | **Client** | A member of the public who brings an item to be repaired. Also the access level with no login (the Supabase `anon` role): the landing page, the check-in form and the ticket page. Stored as an **attendee**; called a **visitor** in some code names. |
 | **Visitor** | Same person as a client. Used only in code (`CoordinatorVisitorDetail`, `fetchVisitorGroups`). On screen, always say "client". |
 | **Attendee** (`attendees` table) | The database row for a client at one event: name, email, phone, ZIP code, opt-ins. One attendee per check-in, so the same person at two events is two attendees. |
-| **Volunteer** | The **access level** for people working an event, who sign in with the shared volunteer password and get the Queue and Metrics tabs. Not to be confused with a **volunteer client**. |
-| **Volunteer client** (`attendees.is_volunteer`) | A client who is also one of our volunteers. Set with the "Client is a volunteer" checkbox on the client detail screen; marked with a black "V" pill on the ticket and a VOL tag in the queue, and counted separately in Metrics ("N volunteer clients"). Grants no access. The column is unrelated to the SQL function `is_volunteer()`; never use it for access. |
+| **Volunteer** | The **access level** for people working an event, who sign in with the shared volunteer password and get the Queue and Metrics tabs. Not to be confused with the **volunteer flag** on a client. |
+| **Volunteer flag** (`attendees.is_volunteer`) | Marks a client who also happens to be one of our volunteers. The person is still a client, and their items are checked in like anyone else's; there is no separate kind of "volunteer client", so don't use that phrase. Set with the "Client is a volunteer" checkbox on the client detail screen; marked with a black "V" pill on the ticket and a VOL tag in the queue, counted separately in Metrics ("N volunteers"), and exported as the "Volunteer" column. Grants no access. The column is unrelated to the SQL function `is_volunteer()`; never use it for access. |
 | **Volunteer account** | The one shared Supabase Auth user, `volunteer@repaircafe.app` (`VOLUNTEER_ACCOUNT_EMAIL`), that the volunteer password signs in as. Recognised in SQL by `is_volunteer()` ("is this session the shared login?"), not to be confused with the column `attendees.is_volunteer`. |
 | **Admin** | An organizer with a personal Google login whose email is on the admin allowlist. Gets every tab, including Events and Admins. Recognised in SQL by `is_admin()`. |
 | **Fixer** | The volunteer who repairs an item. Fixers use the ticket page on their own phones without logging in; their name is typed as free text (`work_orders.fixer_name`). |
@@ -76,7 +76,7 @@ for any of them.
 | **Reprint** | Prints every Checked-In ticket for the client again. |
 | **Add one more item** | The desk adding an item for a client after check-in (`add_extra_work_order`). Not limited by max items. |
 | **Text flag** | The filled speech-bubble glyph beside `#priority` on a ticket, meaning this client will get a text when the item goes to a fixer. |
-| **V pill** | The black "V" printed after the client's name when they are a volunteer client. |
+| **V pill** | The black "V" printed after the client's name when the client has the volunteer flag. |
 
 ## Item status (where the item is)
 
@@ -148,7 +148,7 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 
 | Term | Meaning |
 |---|---|
-| **Clients** | Attendees in scope. Split into **public** and **volunteer clients** (`is_volunteer`). |
+| **Clients** | Attendees in scope. Split into **public** and **volunteers** (clients with the volunteer flag, `is_volunteer`). |
 | **Items** | Work orders in scope. **Avg per client** = items ÷ clients. |
 | **Completed** | Items with status Completed: the denominator for outcome percentages. |
 | **Fix rate** | Fixed ÷ completed. Shown per event, per category, per fixer, and over time. |
@@ -159,8 +159,8 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 | **Uncategorized** | An item with no category. |
 | **Unrecognised values** | Values in the data that aren't in `constants.js`; listed after the canonical ones rather than dropped. |
 | **Summary text** | The plain-text copy of the Metrics screen for pasting into an email or newsletter. |
-| **Work-order CSV export** | Per-item export from the Metrics tab with no personal data (no name, email or phone). Includes the "Volunteer Client" flag. |
-| **Client export** | "Export Clients" on the Events tab: one row per client, with the "Volunteer Client" flag and the "Submitted" time. This one does contain personal data. |
+| **Work-order CSV export** | Per-item export from the Metrics tab with no personal data (no name, email or phone). Includes the "Volunteer" column (the volunteer flag). |
+| **Client export** | "Export Clients" on the Events tab: one row per client, with the "Volunteer" column (the volunteer flag) and the "Submitted" time. This one does contain personal data. |
 
 ## Data, security and environments
 

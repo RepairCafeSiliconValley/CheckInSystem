@@ -34,7 +34,7 @@ What the browser tests can't reach still needs a manual click-through, listed in
 
 `glossary.md` is the agreed vocabulary of the app: what each word on screen means, and the code or database name behind it. Follow it in UI text, docs, code comments, commit messages and PR descriptions.
 
-- Use the glossary's word, not a synonym. For example, write "client", not "visitor" or "attendee", and "volunteer client" for the `attendees.is_volunteer` flag. Code and database names the glossary lists (`attendees`, `CoordinatorVisitorDetail`, `pending_assignment`) stay as they are unless the change is to rename them.
+- Use the glossary's word, not a synonym. For example, write "client", not "visitor" or "attendee", including for someone with the volunteer flag (`attendees.is_volunteer`): it marks a client, it isn't a kind of client. Code and database names the glossary lists (`attendees`, `CoordinatorVisitorDetail`, `pending_assignment`) stay as they are unless the change is to rename them.
 - When a change adds a term, or changes what a term means or how it appears on screen, update `glossary.md` in the same PR.
 - If the word you need isn't in the glossary, or the glossary seems to conflict with the code, ask instead of inventing a new word or picking one silently.
 
