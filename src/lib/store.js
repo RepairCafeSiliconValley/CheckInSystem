@@ -413,7 +413,7 @@ export async function exportWorkOrdersCSV(events, scopeLabel) {
 
   const header = [
     "Event Name", "Event Date", "Event ID", "Work Order ID", "Code",
-    "Attendee ID", "Zip Code", "Volunteer Client",
+    "Attendee ID", "Zip Code", "Volunteer",
     "Item Name", "Category", "Priority", "Status", "Status Label", "Outcome",
     "Cancel Reason", "Cancel Note", "Not Fixed Reason", "Not Fixed Note", "Fixer", "Weight (kg)",
     "Created At", "Printed At", "Claimed At", "Completed At",
@@ -471,7 +471,7 @@ export async function exportAttendeesCSV(eventId, eventName) {
       : s;
   };
 
-  const header = "First Name,Last Name,Email,Phone,Zip Code,Volunteer Client,Newsletter,Text Message Consent,Submitted";
+  const header = "First Name,Last Name,Email,Phone,Zip Code,Volunteer,Newsletter,Text Message Consent,Submitted";
   const rows = data.map((a) =>
     [
       esc(a.first_name),
