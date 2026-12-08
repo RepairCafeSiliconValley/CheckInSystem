@@ -170,7 +170,7 @@ test("the desk assigns a printed item to a fixer without texting", async ({ page
   await assign.click();
 
   await expect(page.getByText("Assigned to E2E Desk Fixer.")).toBeVisible();
-  await expect(page.getByText("Claimed by E2E Desk Fixer")).toBeVisible();
+  await expect(page.getByText("With E2E Desk Fixer", { exact: true })).toBeVisible();
   await expect(page.getByText("With Fixer", { exact: true })).toBeVisible();
   const wo = await getWorkOrder(id);
   expect(wo).toMatchObject({ status: "assigned", fixer_name: "E2E Desk Fixer" });
@@ -214,7 +214,7 @@ test("assigning doesn't overwrite a fixer who claimed by QR meanwhile", async ({
   await updateWorkOrder(id, { status: "assigned", fixer_name: "E2E Scanner", assigned_at: new Date().toISOString() });
   await page.getByRole("button", { name: "Assign to fixer" }).click();
 
-  await expect(page.getByText("This item was just claimed by E2E Scanner.")).toBeVisible();
+  await expect(page.getByText("This item is already with E2E Scanner.")).toBeVisible();
   expect(await getWorkOrder(id)).toMatchObject({ status: "assigned", fixer_name: "E2E Scanner" });
 });
 

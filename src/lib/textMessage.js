@@ -29,7 +29,7 @@ export const TEMPLATE_VARIABLES = [
   },
   {
     token: "[fixer_name]",
-    description: "The volunteer who scanned the ticket to claim the item",
+    description: "The fixer’s name (whoever claimed or was assigned the item)",
   },
 ];
 

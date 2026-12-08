@@ -416,7 +416,7 @@ export default function CoordinatorVisitorDetail({
           id: woId,
           message:
             current.status === "assigned" && current.fixer_name
-              ? `This item was just claimed by ${current.fixer_name}.`
+              ? `This item is already with ${current.fixer_name}.`
               : "This item changed in the meantime, so it wasn't assigned.",
         });
         return;
@@ -718,7 +718,7 @@ export default function CoordinatorVisitorDetail({
                       margin: "8px 0 0 0",
                     }}
                   >
-                    Claimed by {wo.fixer_name}
+                    With {wo.fixer_name}
                   </p>
                 )}
               </div>
