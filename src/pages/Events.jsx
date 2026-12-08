@@ -199,7 +199,7 @@ export default function Events({ onViewMetrics }) {
           placeholder="e.g. Milpitas, CA"
         />
         <Input
-          label="Max Items per Visitor"
+          label="Max Items per Client"
           value={maxItems}
           onChange={(v) => setMaxItems(Number(v))}
           type="number"
@@ -384,7 +384,7 @@ export default function Events({ onViewMetrics }) {
                   display: "inline-block",
                 }}
               >
-                Export Attendees
+                Export Clients
               </Button>
             </div>
           </Card>
@@ -397,7 +397,7 @@ export default function Events({ onViewMetrics }) {
           onClose={closeSettings}
         >
           <Input
-            label="Max Items per Visitor"
+            label="Max Items per Client"
             value={draft.maxItems}
             onChange={(v) => setDraft({ ...draft, maxItems: v })}
             type="number"

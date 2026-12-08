@@ -161,10 +161,10 @@ test("attendee CSV from the Events tab has one row per client with newsletter fl
   await checkIn(event.id, { firstName: "E2E Bob" });
   await asAdmin("/admin?tab=events");
   const card = page.locator("div").filter({ has: page.getByText(event.name, { exact: true }) })
-    .filter({ has: page.getByRole("button", { name: "Export Attendees" }) }).last();
+    .filter({ has: page.getByRole("button", { name: "Export Clients" }) }).last();
 
   const downloadPromise = page.waitForEvent("download");
-  await card.getByRole("button", { name: "Export Attendees" }).click();
+  await card.getByRole("button", { name: "Export Clients" }).click();
   const csv = await readFile(await (await downloadPromise).path(), "utf8");
   const [header, ...rows] = csv.trim().split("\n");
   expect(header).toBe("First Name,Last Name,Email,Phone,Zip Code,Volunteer,Newsletter,Text Message Consent,Checked In");

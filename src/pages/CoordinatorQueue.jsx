@@ -287,7 +287,7 @@ export default function CoordinatorQueue({
               color: "#98a2b3",
             }}
           >
-            {search ? "No results found." : "No visitors in this category."}
+            {search ? "No results found." : "No clients in this category."}
           </p>
         </div>
       )}

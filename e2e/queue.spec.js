@@ -94,7 +94,7 @@ test("search matches name, email, phone, zip, code and item, case-insensitively"
   await expect(page.getByText("No results found.")).toBeVisible();
   await search.fill("");
   await chip(page, "Completed").click();
-  await expect(page.getByText("No visitors in this category.")).toBeVisible();
+  await expect(page.getByText("No clients in this category.")).toBeVisible();
 });
 
 test("switching events reloads the list for that event", async ({ page, event, asVolunteer }) => {

@@ -214,7 +214,7 @@ export default function CoordinatorVisitorDetail({
         <Button variant="ghost" onClick={onBack}>
           ← Back
         </Button>
-        <p>Visitor not found.</p>
+        <p>Client not found.</p>
       </div>
     );
   }
