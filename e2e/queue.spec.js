@@ -131,8 +131,8 @@ test("volunteer flag toggles the VOL tag", async ({ page, event, asVolunteer }) 
   const v = await checkIn(event.id, { firstName: "E2E Vol" });
   await openVisitor(page, asVolunteer, event.id, "E2E Vol Tester");
   // The box is controlled by the saved row, so it flips once the save lands.
-  await page.getByLabel("Volunteer").click();
-  await expect(page.getByLabel("Volunteer")).toBeChecked();
+  await page.getByLabel("Client is a volunteer").click();
+  await expect(page.getByLabel("Client is a volunteer")).toBeChecked();
   await expect(page.getByText("VOL", { exact: true })).toBeVisible();
   await expect.poll(async () => (await getAttendee(v.attendee.id)).is_volunteer).toBe(true);
   await page.getByRole("button", { name: "← Queue" }).click();
