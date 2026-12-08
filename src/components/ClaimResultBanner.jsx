@@ -55,7 +55,7 @@ function copyFor(result, clientName) {
         body: (
           <>
             No message template is set for this event, so no text was sent.
-            Please look for {who} in the waiting area and let a coordinator
+            Please look for {who} in the waiting area and let the check-in desk
             know.
           </>
         ),

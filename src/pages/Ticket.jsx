@@ -171,7 +171,7 @@ export default function Ticket() {
         <Notice emoji="😕" title="Item Not Found">
           <p style={bodyText}>
             This link isn't valid — please check the QR code and try again, or
-            ask a coordinator for help.
+            ask at the check-in desk.
           </p>
         </Notice>
       </Shell>
@@ -197,8 +197,8 @@ export default function Ticket() {
         <Shell>
           <Notice emoji="⏳" title="Not Checked In Yet">
             <p style={bodyText}>
-              This item hasn't been checked in yet. Please check with the
-              coordinator.
+              This item hasn't been checked in yet. Please ask at the check-in
+              desk.
             </p>
           </Notice>
         </Shell>
@@ -261,8 +261,8 @@ export default function Ticket() {
         <Shell>
           <Notice emoji="🚫" title="Item Cancelled">
             <p style={bodyText}>
-              This item was cancelled — there's nothing to do here. Please check
-              with the coordinator.
+              This item was cancelled — there's nothing to do here. Please ask at
+              the check-in desk if you have questions.
             </p>
           </Notice>
         </Shell>
