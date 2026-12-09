@@ -1,8 +1,10 @@
 // The Mailchimp tag a client is given for the event they attended:
-// YYYYMMDD_Event_Name_Client. In the event name, every character that isn't
-// an ASCII letter, digit or space is removed, then each run of spaces becomes
-// one underscore ("Palo Alto" on 2026-11-08 becomes 20261108_Palo_Alto_Client;
-// "Tzu Chi #2 (Dec.)" becomes Tzu_Chi_2_Dec).
+// YYYYMMDD_First_Second_Client, from the first two words of the event name.
+// Every character that isn't an ASCII letter, digit or space is removed first,
+// then the first two words are joined with an underscore ("Tzu Chi Buddhist
+// Foundation" on 2026-12-06 becomes 20261206_Tzu_Chi_Client; "Billy DeFrank
+// LGBTQ+ Community Center" becomes Billy_DeFrank). A one-word name is used
+// whole.
 //
 // DUPLICATED IN supabase/functions/send-to-mailchimp/index.ts — that file runs
 // on Deno and can't import from src/. Keep the two in step: the Edge Function's
@@ -19,7 +21,9 @@ export function mailchimpClientTag(eventDate, eventName) {
   const name = String(eventName ?? "")
     .replace(/[^A-Za-z0-9\s]/g, "")
     .trim()
-    .replace(/\s+/g, "_");
+    .split(/\s+/)
+    .slice(0, 2)
+    .join("_");
   // Trim the name, never the date or suffix, so a long name still makes a
   // tag in the agreed shape; don't leave it ending in an underscore.
   const room = MAILCHIMP_TAG_MAX - date.length - 1 - SUFFIX.length;

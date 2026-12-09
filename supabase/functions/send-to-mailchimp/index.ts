@@ -12,7 +12,8 @@
 //      who unsubscribed stays unsubscribed), sets their first and last name
 //      (Mailchimp's FNAME / LNAME fields; a blank name is left alone rather
 //      than clearing one already in Mailchimp), and tags them
-//      YYYYMMDD_Event_Name_Client.
+//      YYYYMMDD_First_Second_Client, from the first two words of the event
+//      name.
 //
 // Sending the same event twice changes nothing: Mailchimp keeps one contact per
 // email, and re-adding a tag a contact already has is a no-op.
@@ -56,7 +57,9 @@ function mailchimpClientTag(eventDate: string, eventName: string): string {
   const name = String(eventName ?? "")
     .replace(/[^A-Za-z0-9\s]/g, "")
     .trim()
-    .replace(/\s+/g, "_");
+    .split(/\s+/)
+    .slice(0, 2)
+    .join("_");
   const room = MAILCHIMP_TAG_MAX - date.length - 1 - TAG_SUFFIX.length;
   return `${date}_${name.slice(0, room).replace(/_+$/, "")}${TAG_SUFFIX}`;
 }
