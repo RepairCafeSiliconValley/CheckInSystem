@@ -18,7 +18,7 @@ test("the modal shows the tag, and says when Mailchimp isn't set up", async ({ p
   await eventCard(page, event.name).getByRole("button", { name: "Send to Mailchimp" }).click();
 
   await expect(page.getByRole("heading", { name: `Send to Mailchimp — ${event.name}` })).toBeVisible();
-  const expectedTag = `20261206_${event.name.replace(/[^A-Za-z0-9]/g, "")}_client`;
+  const expectedTag = `20261206_${event.name.replace(/[^A-Za-z0-9 ]/g, "").trim().replace(/ +/g, "_")}_Client`;
   await expect(page.getByText(expectedTag, { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Send", exact: true }).click();

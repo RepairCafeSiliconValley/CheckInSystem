@@ -162,7 +162,7 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 | **Work-order CSV export** | Per-item export from the Metrics tab with no personal data (no name, email or phone). Includes the "Volunteer" column (the volunteer flag). |
 | **Client export** | "Export Clients" on the Events tab: one row per client, with the "Volunteer" column (the volunteer flag) and the "Submitted" time. This one does contain personal data. |
 | **Send to Mailchimp** | The Events tab button that adds an event's clients with a newsletter opt-in and an email to the Mailchimp audience as subscribed, leaving anyone already there with their status (so unsubscribed stays unsubscribed). Done by the `send-to-mailchimp` Edge Function. Nothing is sent when the event doesn't collect email. |
-| **Mailchimp tag** | The tag each sent client gets: `YYYYMMDD_eventName_client`, with spaces and special characters removed from the event name (`mailchimpClientTag()` in `src/lib/mailchimpTag.js`). Used in Mailchimp to send a campaign to one event's clients. |
+| **Mailchimp tag** | The tag each sent client gets: `YYYYMMDD_Event_Name_Client`: special characters are removed from the event name and spaces become underscores, e.g. `20261108_Palo_Alto_Client` (`mailchimpClientTag()` in `src/lib/mailchimpTag.js`). Used in Mailchimp to send a campaign to one event's clients. |
 
 ## Data, security and environments
 

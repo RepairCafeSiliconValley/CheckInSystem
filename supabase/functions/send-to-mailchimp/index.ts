@@ -9,7 +9,7 @@
 //   3. For each, adds them to the Mailchimp audience as "subscribed" if they're
 //      new, or leaves their status alone if they're already there (so someone
 //      who unsubscribed stays unsubscribed), and tags them
-//      YYYYMMDD_eventName_client.
+//      YYYYMMDD_Event_Name_Client.
 //
 // Sending the same event twice changes nothing: Mailchimp keeps one contact per
 // email, and re-adding a tag a contact already has is a no-op.
@@ -47,12 +47,15 @@ function json(body: unknown, status = 200) {
 // DUPLICATED FROM src/lib/mailchimpTag.js — keep the two in step. This copy is
 // what tags people; the browser's copy only shows the tag before sending.
 const MAILCHIMP_TAG_MAX = 100;
-const TAG_SUFFIX = "_client";
+const TAG_SUFFIX = "_Client";
 function mailchimpClientTag(eventDate: string, eventName: string): string {
   const date = String(eventDate ?? "").slice(0, 10).replace(/-/g, "");
-  const name = String(eventName ?? "").replace(/[^A-Za-z0-9]/g, "");
+  const name = String(eventName ?? "")
+    .replace(/[^A-Za-z0-9\s]/g, "")
+    .trim()
+    .replace(/\s+/g, "_");
   const room = MAILCHIMP_TAG_MAX - date.length - 1 - TAG_SUFFIX.length;
-  return `${date}_${name.slice(0, room)}${TAG_SUFFIX}`;
+  return `${date}_${name.slice(0, room).replace(/_+$/, "")}${TAG_SUFFIX}`;
 }
 
 // Mailchimp addresses a contact by the MD5 of their lower-case email.
