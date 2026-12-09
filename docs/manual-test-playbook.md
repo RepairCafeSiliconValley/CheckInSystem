@@ -7,8 +7,8 @@ The automated suites run against the local Supabase stack. Run them first; a man
 | Command | What it covers | Time |
 | --- | --- | --- |
 | `npm run test:db` | RLS and the public RPCs for each access level, plus the known gaps as expected failures (pgTAP, 109 checks) | ~1 s |
-| `npm run test:unit` | Every Metrics, Queue and Admin number (`metrics.js`, 19 tests) | ~1 s |
-| `npm run test:e2e` | Every page in Chromium: routing, check-in form and waiver, queue, visitor detail, printing (preview only), fixer page (including the remembered fixer name), cancel and undo, admin events, the Admins tab, which tabs each session gets, Metrics, both CSV exports, landing page (71 tests) | ~1 min |
+| `npm run test:unit` | Every Metrics, Queue and Admin number (`metrics.js`), the ticket link and the Mailchimp tag (27 tests) | ~1 s |
+| `npm run test:e2e` | Every page in Chromium: routing, check-in form and waiver, queue, visitor detail, printing (preview only), fixer page (including the remembered fixer name), cancel and undo, admin events, the Admins tab, which tabs each session gets, Metrics, both CSV exports, Send to Mailchimp up to the call to Mailchimp, landing page (106 tests) | ~1 min |
 | `npm test` | All three | ~1.5 min |
 
 The browser tests sign in with the same URL hash Supabase returns after a login, so they never touch Google. They create their own `E2E …` events and `@e2e.example.com` users and delete them afterwards.
@@ -96,6 +96,7 @@ The tests use a local Vite server and the local stack. These checks catch proble
 | 4.4 | Leave Metrics open on the QA event while 4.3 happens | Its numbers update live too |
 | 4.5 | Admin → Copy link on the QA event's QR | Copying works over `https`. Paste it to confirm it's the preview URL, not `localhost` |
 | 4.6 | After a release: repeat 1.1–1.3 on PROD with an admin account, without creating any data | Google sign-in and the allowlist refusal work with PROD's settings |
+| 4.7 | On DEV, with `MAILCHIMP_API_KEY` and `MAILCHIMP_AUDIENCE_ID` set to a **test** audience: check in two clients to the QA event with the newsletter box ticked (one with an email you own), and one without. Admin → Send to Mailchimp → Send | The summary counts them correctly. In Mailchimp the opted-in contact is subscribed with the tag shown in the modal. Send again: no duplicate contact, same counts. Unsubscribe the contact in Mailchimp and send again: it stays unsubscribed and the summary says so |
 
 ## 5. Sessions and shared devices
 
