@@ -547,7 +547,8 @@ export default function Events({ onViewMetrics }) {
             <>
               <p style={plainNote}>
                 Clients who ticked the newsletter box and gave an email are
-                added to the Mailchimp audience and tagged:
+                added to the Mailchimp audience, with their first and last
+                name, and tagged:
               </p>
               <div
                 style={{

@@ -5,10 +5,13 @@
 //      own session), so the volunteer login and strangers get 403.
 //   2. Reads the event's clients who ticked the newsletter box
 //      (attendees.newsletter_opt_in) and have an email, de-duplicated by
-//      lower-case email.
+//      lower-case email. When two clients share an email, the first to check
+//      in gives the name.
 //   3. For each, adds them to the Mailchimp audience as "subscribed" if they're
 //      new, or leaves their status alone if they're already there (so someone
-//      who unsubscribed stays unsubscribed), and tags them
+//      who unsubscribed stays unsubscribed), sets their first and last name
+//      (Mailchimp's FNAME / LNAME fields; a blank name is left alone rather
+//      than clearing one already in Mailchimp), and tags them
 //      YYYYMMDD_Event_Name_Client.
 //
 // Sending the same event twice changes nothing: Mailchimp keeps one contact per
@@ -143,13 +146,21 @@ Deno.serve(async (req) => {
   }
 
   // ─── 2. The event's opted-in clients, paged past PostgREST's row cap ───
-  const optedIn: { email: string | null }[] = [];
+  type OptedIn = {
+    email: string | null;
+    first_name: string | null;
+    last_name: string | null;
+  };
+  const optedIn: OptedIn[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("attendees")
-      .select("id, email")
+      .select("id, email, first_name, last_name")
       .eq("event_id", eventId)
       .eq("newsletter_opt_in", true)
+      // Check-in order first, so a shared email takes the first client's name;
+      // id breaks ties so paging stays stable.
+      .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
     if (error) return json({ error: "Lookup failed" }, 500);
@@ -157,13 +168,24 @@ Deno.serve(async (req) => {
     if (!data || data.length < PAGE_SIZE) break;
   }
 
-  const emails = new Set<string>();
+  // email → Mailchimp merge fields (FNAME / LNAME), first client wins.
+  const contacts = new Map<string, Record<string, string>>();
   let noEmail = 0;
   for (const a of optedIn) {
     const email = (a.email ?? "").trim().toLowerCase();
-    if (email) emails.add(email);
-    else noEmail++;
+    if (!email) {
+      noEmail++;
+      continue;
+    }
+    if (contacts.has(email)) continue;
+    const fields: Record<string, string> = {};
+    const first = (a.first_name ?? "").trim();
+    const last = (a.last_name ?? "").trim();
+    if (first) fields.FNAME = first;
+    if (last) fields.LNAME = last;
+    contacts.set(email, fields);
   }
+  const emails = new Set(contacts.keys());
 
   // ─── 3. Add or update each contact, then tag them ───
   const base = `https://${dataCenter}.api.mailchimp.com/3.0/lists/${encodeURIComponent(audienceId)}/members`;
@@ -182,7 +204,13 @@ Deno.serve(async (req) => {
         headers,
         // status_if_new only applies to a new contact; an existing contact's
         // status, unsubscribed included, is left as it is.
-        body: JSON.stringify({ email_address: email, status_if_new: "subscribed" }),
+        // merge_fields overwrite the names Mailchimp holds with the ones
+        // given at this check-in; omitted fields are left as they are.
+        body: JSON.stringify({
+          email_address: email,
+          status_if_new: "subscribed",
+          merge_fields: contacts.get(email),
+        }),
       });
       const member = await put.json().catch(() => ({}));
       // Mailchimp's error "title" (e.g. "Forgotten Email Not Subscribed",
