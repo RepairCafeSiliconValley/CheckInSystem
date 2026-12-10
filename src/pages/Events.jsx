@@ -17,7 +17,7 @@ import {
   exportAttendeesCSV,
   sendClientsToMailchimp,
 } from "../lib/store";
-import { mailchimpClientTag } from "../lib/mailchimpTag";
+import { mailchimpClientTag, mailchimpTagProblem } from "../lib/mailchimpTag";
 import { computeByEvent, formatKg, plural } from "../lib/metrics";
 import { DEFAULT_TEXT_MESSAGE } from "../lib/textMessage";
 
@@ -97,6 +97,8 @@ export default function Events({ onViewMetrics }) {
   const [mailchimpSending, setMailchimpSending] = useState(false);
   const [mailchimpResult, setMailchimpResult] = useState(null);
   const [mailchimpError, setMailchimpError] = useState("");
+  // The tag to send, prefilled with the generated one and editable.
+  const [mailchimpTag, setMailchimpTag] = useState("");
 
   const fetchEventsWithStats = async () => {
     // One read of every event's rows, grouped in JS. This used to be a
@@ -189,6 +191,7 @@ export default function Events({ onViewMetrics }) {
 
   const openMailchimp = (ev) => {
     setMailchimpEvent(ev);
+    setMailchimpTag(mailchimpClientTag(ev.date, ev.name));
     setMailchimpResult(null);
     setMailchimpError("");
   };
@@ -199,11 +202,14 @@ export default function Events({ onViewMetrics }) {
     setMailchimpEvent(null);
   };
 
+  const mailchimpTagError = mailchimpTagProblem(mailchimpTag);
+
   const handleSendToMailchimp = async () => {
+    if (mailchimpTagError) return;
     setMailchimpSending(true);
     setMailchimpError("");
     try {
-      setMailchimpResult(await sendClientsToMailchimp(mailchimpEvent.id));
+      setMailchimpResult(await sendClientsToMailchimp(mailchimpEvent.id, mailchimpTag));
     } catch (err) {
       console.error("Failed to send clients to Mailchimp:", err);
       setMailchimpError(err.message || "Something went wrong.");
@@ -548,22 +554,25 @@ export default function Events({ onViewMetrics }) {
               <p style={plainNote}>
                 Clients who ticked the newsletter box and gave an email are
                 added to the Mailchimp audience, with their first and last
-                name, and tagged:
+                name, and given this tag. You can change it: letters, numbers
+                and underscores only.
               </p>
-              <div
-                style={{
-                  padding: "8px 12px",
-                  background: "#f0f4f8",
-                  borderRadius: "8px",
-                  fontFamily: "'Space Mono', monospace",
-                  fontSize: "12px",
-                  color: "#1d2939",
-                  wordBreak: "break-all",
-                  marginBottom: 10,
-                }}
-              >
-                {mailchimpClientTag(mailchimpEvent.date, mailchimpEvent.name)}
-              </div>
+              <Input
+                label="Mailchimp tag"
+                value={mailchimpTag}
+                onChange={setMailchimpTag}
+              />
+              {mailchimpTagError && (
+                <p
+                  style={{
+                    ...plainNote,
+                    color: "#b42318",
+                    marginTop: -8,
+                  }}
+                >
+                  {mailchimpTagError}
+                </p>
+              )}
               <p style={plainNote}>
                 Anyone already in Mailchimp keeps their status, and anyone who
                 unsubscribed stays unsubscribed. Sending again is safe: nobody
@@ -578,7 +587,7 @@ export default function Events({ onViewMetrics }) {
             {mailchimpEvent.collect_email !== false && !mailchimpResult && (
               <Button
                 onClick={handleSendToMailchimp}
-                disabled={mailchimpSending}
+                disabled={mailchimpSending || !!mailchimpTagError}
               >
                 {mailchimpSending ? "Sending..." : "Send"}
               </Button>

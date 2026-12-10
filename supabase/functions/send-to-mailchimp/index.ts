@@ -1,6 +1,9 @@
 // send-to-mailchimp — admin-only Edge Function (verify_jwt = true, the default)
 //
-// The Events tab's "Send to Mailchimp" button. For one event, this function:
+// The Events tab's "Send to Mailchimp" button. Body: { event_id, tag? }.
+// `tag` is the tag the admin confirmed (or edited) in the popup; it must pass
+// mailchimpTagProblem() below or the call is refused with 400. Without it, the
+// generated tag is used. For one event, this function:
 //   1. Checks the caller is an enabled admin (public.is_admin() under their
 //      own session), so the volunteer login and strangers get 403.
 //   2. Reads the event's clients who ticked the newsletter box
@@ -64,6 +67,19 @@ function mailchimpClientTag(eventDate: string, eventName: string): string {
   return `${date}_${name.slice(0, room).replace(/_+$/, "")}${TAG_SUFFIX}`;
 }
 
+// DUPLICATED FROM src/lib/mailchimpTag.js (mailchimpTagProblem) — keep the
+// two in step. Checked here too so the rule holds whatever calls the function.
+function mailchimpTagProblem(tag: unknown): string | null {
+  if (tag == null || tag === "") return "Enter a tag.";
+  if (typeof tag !== "string" || !/^[A-Za-z0-9_]+$/.test(tag)) {
+    return "Use only letters, numbers and underscores (_): no spaces or other characters.";
+  }
+  if (tag.length > MAILCHIMP_TAG_MAX) {
+    return `Keep the tag to ${MAILCHIMP_TAG_MAX} characters or fewer.`;
+  }
+  return null;
+}
+
 // Mailchimp addresses a contact by the MD5 of their lower-case email.
 async function subscriberHash(email: string): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -101,8 +117,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   let eventId: string | undefined;
+  let requestedTag: unknown;
+  let tagGiven = false;
   try {
-    eventId = (await req.json()).event_id;
+    const body = await req.json();
+    eventId = body.event_id;
+    tagGiven = Object.prototype.hasOwnProperty.call(body, "tag");
+    requestedTag = body.tag;
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
@@ -120,6 +141,13 @@ Deno.serve(async (req) => {
     return json({ error: "Only an admin can send clients to Mailchimp" }, 403);
   }
 
+  // A tag that was sent must be valid, null and "" included; leaving the
+  // field out is what asks for the generated tag.
+  if (tagGiven) {
+    const problem = mailchimpTagProblem(requestedTag);
+    if (problem) return json({ error: problem }, 400);
+  }
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -133,7 +161,9 @@ Deno.serve(async (req) => {
   if (evErr) return json({ error: "Lookup failed" }, 500);
   if (!event) return json({ error: "Event not found" }, 404);
 
-  const tag = mailchimpClientTag(event.date, event.name);
+  const tag = tagGiven
+    ? (requestedTag as string)
+    : mailchimpClientTag(event.date, event.name);
 
   // Expected stops answer 200 with ok:false and a reason, so the Events tab
   // can say what happened; errors are for things that went wrong.

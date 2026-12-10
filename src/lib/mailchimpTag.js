@@ -29,3 +29,21 @@ export function mailchimpClientTag(eventDate, eventName) {
   const room = MAILCHIMP_TAG_MAX - date.length - 1 - SUFFIX.length;
   return `${date}_${name.slice(0, room).replace(/_+$/, "")}${SUFFIX}`;
 }
+
+// The admin can edit the tag in the Send to Mailchimp popup before sending.
+// An edited tag must be non-empty, at most MAILCHIMP_TAG_MAX characters, and
+// only ASCII letters, digits and underscores: no spaces or other characters.
+// Returns what's wrong, for the popup to show, or null when the tag is fine.
+//
+// DUPLICATED IN supabase/functions/send-to-mailchimp/index.ts, which rejects a
+// bad tag too, so the rule holds whatever calls the function.
+export function mailchimpTagProblem(tag) {
+  if (tag == null || tag === "") return "Enter a tag.";
+  if (!/^[A-Za-z0-9_]+$/.test(tag)) {
+    return "Use only letters, numbers and underscores (_): no spaces or other characters.";
+  }
+  if (tag.length > MAILCHIMP_TAG_MAX) {
+    return `Keep the tag to ${MAILCHIMP_TAG_MAX} characters or fewer.`;
+  }
+  return null;
+}

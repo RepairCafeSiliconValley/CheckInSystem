@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAILCHIMP_TAG_MAX, mailchimpClientTag } from "../../src/lib/mailchimpTag.js";
+import { MAILCHIMP_TAG_MAX, mailchimpClientTag, mailchimpTagProblem } from "../../src/lib/mailchimpTag.js";
 
 test("the tag is YYYYMMDD plus the event name's first two words plus _Client", () => {
   assert.equal(mailchimpClientTag("2026-12-06", "Tzu Chi Buddhist Foundation"), "20261206_Tzu_Chi_Client");
@@ -36,4 +36,23 @@ test("a very long word is trimmed so the tag fits Mailchimp's limit, keeping the
   assert.ok(tag.endsWith("_Client"));
   // A cut that lands on the underscore doesn't leave "__Client".
   assert.equal(mailchimpClientTag("2026-12-06", `${"A".repeat(83)} B`), `20261206_${"A".repeat(83)}_Client`);
+});
+
+test("an edited tag must be non-empty letters, digits and underscores", () => {
+  assert.equal(mailchimpTagProblem("20261206_Tzu_Chi_Client"), null);
+  assert.equal(mailchimpTagProblem("Fall2026"), null);
+  assert.match(mailchimpTagProblem(""), /Enter a tag/);
+  assert.match(mailchimpTagProblem(null), /Enter a tag/);
+  assert.match(mailchimpTagProblem(undefined), /Enter a tag/);
+  for (const bad of ["Tzu Chi", " Tzu", "Tzu ", "LGBTQ+", "a-b", "Café", "a.b", "tab	x"]) {
+    assert.match(mailchimpTagProblem(bad), /only letters, numbers and underscores/, bad);
+  }
+  assert.equal(mailchimpTagProblem("A".repeat(MAILCHIMP_TAG_MAX)), null);
+  assert.match(mailchimpTagProblem("A".repeat(MAILCHIMP_TAG_MAX + 1)), /100 characters/);
+});
+
+test("every generated tag passes the edit check", () => {
+  for (const name of ["Tzu Chi Buddhist Foundation", "Billy DeFrank LGBTQ+ Community Center", "Milpitas", "Café @ Sunnyvale", "A".repeat(200)]) {
+    assert.equal(mailchimpTagProblem(mailchimpClientTag("2026-12-06", name)), null, name);
+  }
 });

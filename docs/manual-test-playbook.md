@@ -7,8 +7,8 @@ The automated suites run against the local Supabase stack. Run them first; a man
 | Command | What it covers | Time |
 | --- | --- | --- |
 | `npm run test:db` | RLS and the public RPCs for each access level, plus the known gaps as expected failures (pgTAP, 109 checks) | ~1 s |
-| `npm run test:unit` | Every Metrics, Queue and Admin number (`metrics.js`), the ticket link and the Mailchimp tag (27 tests) | ~1 s |
-| `npm run test:e2e` | Every page in Chromium: routing, check-in form and waiver, queue, visitor detail, printing (preview only), fixer page (including the remembered fixer name), cancel and undo, admin events, the Admins tab, which tabs each session gets, Metrics, both CSV exports, Send to Mailchimp up to the call to Mailchimp, landing page (106 tests) | ~1 min |
+| `npm run test:unit` | Every Metrics, Queue and Admin number (`metrics.js`), the ticket link and the Mailchimp tag (30 tests) | ~1 s |
+| `npm run test:e2e` | Every page in Chromium: routing, check-in form and waiver, queue, visitor detail, printing (preview only), fixer page (including the remembered fixer name), cancel and undo, admin events, the Admins tab, which tabs each session gets, Metrics, both CSV exports, Send to Mailchimp up to the call to Mailchimp, landing page (108 tests) | ~1 min |
 | `npm test` | All three | ~1.5 min |
 
 The browser tests sign in with the same URL hash Supabase returns after a login, so they never touch Google. They create their own `E2E …` events and `@e2e.example.com` users and delete them afterwards.
