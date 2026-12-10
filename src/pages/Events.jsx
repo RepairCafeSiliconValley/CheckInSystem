@@ -15,15 +15,64 @@ import {
   toggleEventOpen,
   updateEvent,
   exportAttendeesCSV,
+  sendClientsToMailchimp,
 } from "../lib/store";
+import { mailchimpClientTag, mailchimpTagProblem } from "../lib/mailchimpTag";
 import { computeByEvent, formatKg, plural } from "../lib/metrics";
 import { DEFAULT_TEXT_MESSAGE } from "../lib/textMessage";
+
+const plainNote = {
+  fontFamily: "'Outfit', sans-serif",
+  fontSize: "13px",
+  color: "#475467",
+  lineHeight: 1.5,
+  margin: "0 0 10px 0",
+};
+
+// What the Send to Mailchimp modal says after a send. `result` is the
+// send-to-mailchimp Edge Function's response.
+function mailchimpSummary(result) {
+  if (result.reason === "email_off") {
+    return ["This event doesn't collect email addresses, so there's no one to send."];
+  }
+  if (result.reason === "not_configured") {
+    return [
+      "Mailchimp isn't set up yet: the API key and audience ID need adding to this environment's Supabase secrets.",
+    ];
+  }
+  const lines = [];
+  if (result.unique_emails === 0) {
+    lines.push("No clients at this event ticked the newsletter box and gave an email, so nothing was sent.");
+  } else {
+    lines.push(`Sent ${plural(result.sent, "client")} to Mailchimp, tagged ${result.tag}.`);
+  }
+  if (result.not_subscribed > 0) {
+    lines.push(
+      `${plural(result.not_subscribed, "client")} had already unsubscribed in Mailchimp. They got the tag but stay unsubscribed.`,
+    );
+  }
+  const duplicates = result.opted_in - result.no_email - result.unique_emails;
+  if (duplicates > 0) {
+    lines.push(`${plural(duplicates, "client")} shared an email with another client, so they were sent once.`);
+  }
+  if (result.no_email > 0) {
+    lines.push(`${plural(result.no_email, "client")} ticked the newsletter box but left no email, so they were skipped.`);
+  }
+  if (result.failed > 0) {
+    const why = Object.entries(result.problems || {})
+      .map(([problem, n]) => `${problem} (${n})`)
+      .join("; ");
+    lines.push(`${plural(result.failed, "client")} couldn't be sent: ${why}.`);
+  }
+  return lines;
+}
 
 // Clamp to the CHECK constraint on events.max_items (1–10).
 const clampMaxItems = (v) => Math.min(10, Math.max(1, Number(v) || 2));
 
 // The Events tab: create events, configure them, open and close them, show a
-// check-in QR, export attendees, and hop to an event's metrics.
+// check-in QR, export clients, send opted-in clients to Mailchimp, and hop to
+// an event's metrics.
 export default function Events({ onViewMetrics }) {
   const [eventName, setEventName] = useState("");
   const [eventDate, setEventDate] = useState("");
@@ -43,6 +92,13 @@ export default function Events({ onViewMetrics }) {
   // The event whose check-in QR / URL popup is open.
   const [qrEvent, setQrEvent] = useState(null);
   const [copied, setCopied] = useState(false);
+  // The event whose Send to Mailchimp modal is open, and how the send went.
+  const [mailchimpEvent, setMailchimpEvent] = useState(null);
+  const [mailchimpSending, setMailchimpSending] = useState(false);
+  const [mailchimpResult, setMailchimpResult] = useState(null);
+  const [mailchimpError, setMailchimpError] = useState("");
+  // The tag to send, prefilled with the generated one and editable.
+  const [mailchimpTag, setMailchimpTag] = useState("");
 
   const fetchEventsWithStats = async () => {
     // One read of every event's rows, grouped in JS. This used to be a
@@ -131,6 +187,34 @@ export default function Events({ onViewMetrics }) {
       console.error("Failed to save event settings:", err);
     }
     setSavingSettings(false);
+  };
+
+  const openMailchimp = (ev) => {
+    setMailchimpEvent(ev);
+    setMailchimpTag(mailchimpClientTag(ev.date, ev.name));
+    setMailchimpResult(null);
+    setMailchimpError("");
+  };
+
+  const closeMailchimp = () => {
+    // Closing mid-send would hide the outcome; the send itself carries on.
+    if (mailchimpSending) return;
+    setMailchimpEvent(null);
+  };
+
+  const mailchimpTagError = mailchimpTagProblem(mailchimpTag);
+
+  const handleSendToMailchimp = async () => {
+    if (mailchimpTagError) return;
+    setMailchimpSending(true);
+    setMailchimpError("");
+    try {
+      setMailchimpResult(await sendClientsToMailchimp(mailchimpEvent.id, mailchimpTag));
+    } catch (err) {
+      console.error("Failed to send clients to Mailchimp:", err);
+      setMailchimpError(err.message || "Something went wrong.");
+    }
+    setMailchimpSending(false);
   };
 
   const baseUrl = window.location.origin;
@@ -386,6 +470,18 @@ export default function Events({ onViewMetrics }) {
               >
                 Export Clients
               </Button>
+              <Button
+                variant="outline"
+                onClick={() => openMailchimp(ev)}
+                style={{
+                  padding: "8px 20px",
+                  fontSize: "13px",
+                  width: "auto",
+                  display: "inline-block",
+                }}
+              >
+                Send to Mailchimp
+              </Button>
             </div>
           </Card>
         );
@@ -432,6 +528,78 @@ export default function Events({ onViewMetrics }) {
             </Button>
             <Button variant="ghost" onClick={closeSettings}>
               Cancel
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {mailchimpEvent && (
+        <Modal
+          title={`Send to Mailchimp — ${mailchimpEvent.name}`}
+          onClose={closeMailchimp}
+        >
+          {mailchimpEvent.collect_email === false ? (
+            <p style={plainNote}>
+              This event doesn't collect email addresses, so there's no one to
+              send.
+            </p>
+          ) : mailchimpResult ? (
+            mailchimpSummary(mailchimpResult).map((line) => (
+              <p key={line} style={plainNote}>
+                {line}
+              </p>
+            ))
+          ) : (
+            <>
+              <p style={plainNote}>
+                Clients who ticked the newsletter box and gave an email are
+                added to the Mailchimp audience, with their first and last
+                name, and given this tag. You can change it: letters, numbers
+                and underscores only.
+              </p>
+              <Input
+                label="Mailchimp tag"
+                value={mailchimpTag}
+                onChange={setMailchimpTag}
+              />
+              {mailchimpTagError && (
+                <p
+                  style={{
+                    ...plainNote,
+                    color: "#b42318",
+                    marginTop: -8,
+                  }}
+                >
+                  {mailchimpTagError}
+                </p>
+              )}
+              <p style={plainNote}>
+                Anyone already in Mailchimp keeps their status, and anyone who
+                unsubscribed stays unsubscribed. Sending again is safe: nobody
+                is added twice.
+              </p>
+            </>
+          )}
+          {mailchimpError && (
+            <p style={{ ...plainNote, color: "#b42318" }}>{mailchimpError}</p>
+          )}
+          <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
+            {mailchimpEvent.collect_email !== false && !mailchimpResult && (
+              <Button
+                onClick={handleSendToMailchimp}
+                disabled={mailchimpSending || !!mailchimpTagError}
+              >
+                {mailchimpSending ? "Sending..." : "Send"}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              onClick={closeMailchimp}
+              disabled={mailchimpSending}
+            >
+              {mailchimpResult || mailchimpEvent.collect_email === false
+                ? "Done"
+                : "Cancel"}
             </Button>
           </div>
         </Modal>

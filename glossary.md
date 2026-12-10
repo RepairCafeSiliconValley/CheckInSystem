@@ -138,7 +138,7 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 | **Queue tab** | The live list of clients for one event, filterable by status and searchable. Drills into the client detail screen. |
 | **Client detail screen** (`CoordinatorVisitorDetail`) | The desk screen for one client: edit details, approve and print, assign, record outcomes, cancel, add items. |
 | **Metrics tab** | Numbers for one or many events. |
-| **Events tab** (admin) | Create events, open/close check-in, configure, show the check-in QR, export clients. Headed "Event Admin". |
+| **Events tab** (admin) | Create events, open/close check-in, configure, show the check-in QR, export clients, send clients to Mailchimp. Headed "Event Admin". |
 | **Admins tab** (admin) | Invite admins, see pending invites, rename/disable/enable/delete admins. |
 | **Admin allowlist / pending invite** (`admin_allowlist`) | Emails approved to become admins but not yet signed in. |
 | **App user** (`app_users`) | One row per admin who has signed in. Only `name` is directly editable. |
@@ -161,6 +161,8 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 | **Summary text** | The plain-text copy of the Metrics screen for pasting into an email or newsletter. |
 | **Work-order CSV export** | Per-item export from the Metrics tab with no personal data (no name, email or phone). Includes the "Volunteer" column (the volunteer flag). |
 | **Client export** | "Export Clients" on the Events tab: one row per client, with the "Volunteer" column (the volunteer flag) and the "Submitted" time. This one does contain personal data. |
+| **Send to Mailchimp** | The Events tab button that adds an event's clients with a newsletter opt-in and an email to the Mailchimp audience as subscribed, with their first and last name, leaving anyone already there with their status (so unsubscribed stays unsubscribed). Done by the `send-to-mailchimp` Edge Function. Nothing is sent when the event doesn't collect email. |
+| **Mailchimp tag** | The tag each sent client gets: `YYYYMMDD_First_Second_Client`, from the first two words of the event name after special characters are removed, joined by an underscore, e.g. `20261206_Tzu_Chi_Client` for "Tzu Chi Buddhist Foundation". The popup prefills it and the admin can edit it, to letters, digits and underscores only (`mailchimpTagProblem()`) (`mailchimpClientTag()` in `src/lib/mailchimpTag.js`). Used in Mailchimp to send a campaign to one event's clients. |
 
 ## Data, security and environments
 

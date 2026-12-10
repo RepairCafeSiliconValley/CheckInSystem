@@ -259,6 +259,27 @@ export async function claimAndNotify(workOrderId, fixerName, { sendText = true }
   return data;
 }
 
+// The Events tab's "Send to Mailchimp". The send-to-mailchimp Edge Function
+// holds the Mailchimp key, checks the caller is an admin, reads the event's
+// opted-in clients server-side, and adds and tags them in Mailchimp. Only
+// counts come back, never emails. Returns { ok, tag, ... } — see the function
+// for the fields; ok:false carries a reason ("email_off", "not_configured").
+// `tag` is the tag the admin confirmed or edited in the popup; the function
+// refuses one that fails mailchimpTagProblem() with 400.
+// Throws with the function's message on an error status (403 for non-admins).
+export async function sendClientsToMailchimp(eventId, tag) {
+  const { data, error } = await supabase.functions.invoke("send-to-mailchimp", {
+    body: { event_id: eventId, tag },
+  });
+  if (error) {
+    // A non-2xx response arrives as FunctionsHttpError with the Response in
+    // context; prefer the function's own message over the generic one.
+    const body = await error.context?.json?.().catch(() => null);
+    throw new Error(body?.error || error.message);
+  }
+  return data;
+}
+
 // The current status and fixer of one work order. The desk's assign re-reads
 // this just before claiming, because claim-and-notify happily overwrites an
 // item a fixer claimed by QR a moment ago.
