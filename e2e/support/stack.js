@@ -206,6 +206,26 @@ export async function sessionHashFor({ email, password }) {
   return sessionHash(await passwordGrant(email, password));
 }
 
+// ── Edge Functions ──
+
+// Calls an Edge Function as a signed-in user ({ email, password }), or as the
+// volunteer account when `user` is "volunteer". Returns { status, body }
+// rather than throwing, so tests can assert on refusals.
+export async function invokeFunctionAs(user, name, body) {
+  const s = user === "volunteer"
+    ? await passwordGrant(VOLUNTEER_ACCOUNT_EMAIL, volunteerPassword())
+    : await passwordGrant(user.email, user.password);
+  const res = await fetch(`${apiUrl}/functions/v1/${name}`, {
+    method: "POST",
+    headers: { apikey: anonKey, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let parsed = null;
+  try { parsed = JSON.parse(text); } catch { parsed = text; }
+  return { status: res.status, body: parsed };
+}
+
 export async function getAppUser(id) {
   const [row] = await rest(`app_users?id=eq.${id}&select=*`);
   return row;
