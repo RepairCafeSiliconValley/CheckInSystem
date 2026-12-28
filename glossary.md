@@ -73,7 +73,7 @@ for any of them.
 | **Ticket page** (`Ticket.jsx`) | The page a ticket's QR opens: `/T/:code`, or `/fix/:id` and `/claim/:id` for older tickets with the full UUID. It shows the claim form or the outcome form depending on the item's status. Client level; no login. |
 | **The board** | The physical board where printed tickets wait for a fixer to take them. "Put this item back on the board" undoes a claim or an assignment. |
 | **Approve & Print** | The desk action that approves a client's pending items and prints their tickets. Prints only the items it just approved. |
-| **Reprint** | Prints every Checked-In ticket for the client again. |
+| **Reprint Ticket / Reprint All Tickets** | Printing a ticket again. "Reprint Ticket" on an item's card prints that item's ticket, Checked-In or With Fixer. "Reprint All Tickets", shown when the client has two or more Checked-In items, prints every Checked-In ticket. Neither changes the item's status. |
 | **Add one more item** | The desk adding an item for a client after check-in (`add_extra_work_order`). Not limited by max items. |
 | **Text flag** | The filled speech-bubble glyph beside `#priority` on a ticket, meaning this client will get a text when the item goes to a fixer. |
 | **V pill** | The black "V" printed after the client's name when the client has the volunteer flag. |
@@ -109,6 +109,7 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 | **Assign to Fixer** | The desk giving a printed item to a fixer who took the ticket without scanning it ("Assign & text client", "Assign without texting"; then "Assigned to Maria."). Calls the same Edge Function via `claimAndNotify`, so the result is the same as a claim. |
 | **Claimed At** (`assigned_at`) | When the item went to a fixer, by claim or assignment. A column in the work-order CSV; the name stays "Claimed At" so existing spreadsheets keep working. |
 | **Summon** | The SMS that calls a client over when their item goes to a fixer. Stored in `sms_notifications` with `message_type = 'summon'`; sent at most once per item. |
+| **Item actions** (`ItemActions.jsx`) | The row of five buttons on an unfinished item's card: Assign to Fixer, Add Back to Board, Record Outcome, Reprint Ticket, Cancel item. Always all five, in that order; the ones that don't apply to the item's status are disabled. |
 | **Add Back to Board / unclaim** | Undoing a claim or assignment from the desk (`unclaim_work_order`): clears the fixer and returns the item to Checked-In. |
 | **`claim-and-notify`** | The Supabase Edge Function that does a claim and sends the Twilio SMS. The only server-side code besides SQL. |
 
