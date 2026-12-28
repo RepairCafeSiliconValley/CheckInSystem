@@ -5,6 +5,7 @@ import Checkbox from "../components/Checkbox";
 import Select from "../components/Select";
 import TextArea from "../components/TextArea";
 import Button from "../components/Button";
+import Modal from "../components/Modal";
 import Badge from "../components/Badge";
 import StatusBadge from "../components/StatusBadge";
 import RecordOutcome from "../components/RecordOutcome";
@@ -69,6 +70,7 @@ export default function CoordinatorVisitorDetail({
   attendeeId,
   onBack,
   onPrint,
+  setLeaveGuard,
 }) {
   const [attendee, setAttendee] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -107,6 +109,23 @@ export default function CoordinatorVisitorDetail({
 
   // Whether the "Add Item" form is open.
   const [addingExtra, setAddingExtra] = useState(false);
+
+  // Set while the "Ticket not printed" warning is up: { label, go }, where go
+  // finishes leaving and label is the button that does it.
+  const [leaving, setLeaving] = useState(null);
+
+  // Every way off this screen inside the portal comes through here (← Queue
+  // below; the tab bar and Logout through setLeaveGuard). A Submitted item has
+  // never been approved and printed, so its ticket would never reach the board.
+  const hasPending = orders.some((o) => o.status === "pending");
+  useEffect(() => {
+    setLeaveGuard((label, go) => {
+      if (hasPending) setLeaving({ label, go });
+      else go();
+    });
+    return () => setLeaveGuard(null);
+  }, [hasPending, setLeaveGuard]);
+
   const clearActionMessages = () => {
     setUnclaimError(null);
     setAssignError(null);
@@ -303,12 +322,17 @@ export default function CoordinatorVisitorDetail({
     }
   };
 
-  const handleBack = async () => {
+  const saveAndGoBack = async () => {
     await saveAll();
     onBack();
   };
 
-  const hasPending = orders.some((o) => o.status === "pending");
+  const handleBack = () => {
+    if (hasPending) setLeaving({ label: "Return to Queue", go: saveAndGoBack });
+    else saveAndGoBack();
+  };
+
+  const pendingCount = orders.filter((o) => o.status === "pending").length;
   const hasPendingAssignment = orders.some(
     (o) => o.status === "pending_assignment",
   );
@@ -457,6 +481,49 @@ export default function CoordinatorVisitorDetail({
 
   return (
     <div>
+      {leaving && (
+        <Modal
+          title={pendingCount === 1 ? "Ticket not printed" : "Tickets not printed"}
+          onClose={() => setLeaving(null)}
+        >
+          <p
+            style={{
+              fontFamily: "'Outfit', sans-serif",
+              fontSize: "14px",
+              color: "#475467",
+              margin: "0 0 16px 0",
+              lineHeight: 1.5,
+            }}
+          >
+            {pendingCount === 1
+              ? "1 item hasn't been approved and printed, so fixers won't see it on the board."
+              : `${pendingCount} items haven't been approved and printed, so fixers won't see them on the board.`}
+            {!allCategoriesAssigned &&
+              " Assign a category to each item before printing."}
+          </p>
+          <div style={{ display: "grid", gap: 8 }}>
+            {allCategoriesAssigned ? (
+              <Button
+                variant="coral"
+                onClick={() => {
+                  setLeaving(null);
+                  approveAndPrint();
+                }}
+              >
+                Approve & Print
+              </Button>
+            ) : (
+              <Button variant="coral" onClick={() => setLeaving(null)}>
+                Assign a category
+              </Button>
+            )}
+            {/* The warning stays up until leaving unmounts this screen. */}
+            <Button variant="outline" onClick={leaving.go}>
+              {leaving.label}
+            </Button>
+          </div>
+        </Modal>
+      )}
       <div
         style={{
           display: "flex",
