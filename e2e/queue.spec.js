@@ -112,6 +112,12 @@ test("switching events reloads the list for that event", async ({ page, event, a
 
 async function openVisitor(page, asVolunteer, eventId, name) {
   await asVolunteer(`/admin?event=${eventId}`);
+  await openFromQueue(page, name);
+}
+
+// Opens a client from the queue and waits for their items: "← Queue" replaces
+// "Loading..." once they're in. Until then leaving can't warn about them.
+async function openFromQueue(page, name) {
   await page.getByText(name).click();
   await expect(page.getByRole("button", { name: "← Queue" })).toBeVisible();
 }
@@ -315,7 +321,7 @@ test("the tab bar and Logout warn about an unprinted item too", async ({ page, e
 
   await page.getByRole("button", { name: "Queue", exact: true }).click();
   await page.getByRole("button", { name: "Back to Queue without printing" }).click();
-  await page.getByText("E2E Tabs Tester").click();
+  await openFromQueue(page, "E2E Tabs Tester");
 
   await page.getByRole("button", { name: "Metrics", exact: true }).click();
   await expect(notPrinted(page)).toBeVisible();
@@ -324,7 +330,7 @@ test("the tab bar and Logout warn about an unprinted item too", async ({ page, e
 
   // Off the client screen nothing warns.
   await page.getByRole("button", { name: "Queue", exact: true }).click();
-  await page.getByText("E2E Tabs Tester").click();
+  await openFromQueue(page, "E2E Tabs Tester");
   await page.getByRole("button", { name: /Logout/ }).click();
   await expect(notPrinted(page)).toBeVisible();
   await page.getByRole("button", { name: "Log out without printing" }).click();
