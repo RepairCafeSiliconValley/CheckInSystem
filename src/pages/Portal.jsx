@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import SignInGate from "../components/SignInGate";
 import Card from "../components/Card";
@@ -114,6 +114,18 @@ export default function Portal() {
   const [noEvents, setNoEvents] = useState(false);
   const [eventsAttempt, setEventsAttempt] = useState(0);
   const redirectError = getAuthRedirectError();
+
+  // While the client detail screen is open it registers a guard here, so the
+  // tab bar and Logout can warn about unprinted tickets before leaving it. The
+  // guard gets the leave button's label and the function that leaves.
+  const leaveGuardRef = useRef(null);
+  const setLeaveGuard = useCallback((guard) => {
+    leaveGuardRef.current = guard;
+  }, []);
+  const leaveVia = (label, go) => {
+    if (leaveGuardRef.current) leaveGuardRef.current(label, go);
+    else go();
+  };
 
   // Hiding a tab isn't enough — a volunteer typing ?tab=admins must land on
   // the Queue. Resolving it on every render also re-clamps if the session
@@ -278,9 +290,16 @@ export default function Portal() {
     <PortalShell
       tabs={visibleTabs}
       activeTab={activeTab}
-      onTabChange={(key) => openTab(key)}
+      onTabChange={(key) =>
+        leaveVia(
+          key === "queue"
+            ? "Back to Queue without printing"
+            : `Go to ${TABS.find((t) => t.key === key).label} without printing`,
+          () => openTab(key),
+        )
+      }
       identity={isAdmin ? `${access.name} (admin)` : "Volunteer account"}
-      onLogout={handleLogout}
+      onLogout={() => leaveVia("Log out without printing", handleLogout)}
     >
       {activeTab === "queue" && !selectedVisitorId && eventsUnavailable && (
         <EventsUnavailable
@@ -306,6 +325,7 @@ export default function Portal() {
           attendeeId={selectedVisitorId}
           onBack={() => setSelectedVisitorId(null)}
           onPrint={handlePrint}
+          setLeaveGuard={setLeaveGuard}
         />
       )}
       {activeTab === "metrics" && (

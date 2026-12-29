@@ -231,7 +231,8 @@ bar until the two merged. All other routes redirect to `/`.
 4. **Approve & Print** prints one ticket per item and moves the items to **Checked-In**. The tickets
    go on the board for fixers. **Reprint Ticket** on an item prints that one again, **Reprint All
    Tickets** prints every Checked-In one; **Add one more item** adds an item at
-   the desk, with no item limit.
+   the desk, with no item limit. Leaving a client who still has a **Submitted** item (never approved
+   and printed) shows a **Ticket not printed** warning.
 5. The desk can also **Assign to Fixer** (the same as a fixer claiming it), **Add Back to Board** to
    undo a claim, record an outcome, or cancel an item with a reason.
 
