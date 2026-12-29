@@ -73,7 +73,7 @@ for any of them.
 | **Ticket page** (`Ticket.jsx`) | The page a ticket's QR opens: `/T/:code`, or `/fix/:id` and `/claim/:id` for older tickets with the full UUID. It shows the claim form or the outcome form depending on the item's status. Client level; no login. |
 | **The board** | The physical board where printed tickets wait for a fixer to take them. "Put this item back on the board" undoes a claim or an assignment. |
 | **Approve & Print** | The desk action that approves a client's pending items and prints their tickets. Prints only the items it just approved. |
-| **Ticket not printed** | The warning shown on leaving the client detail screen (← Queue, a tab, or Logout) while any of the client's items is still Submitted. Offers Approve & Print, or leaving anyway ("Return to Queue"); if an item has no category, "Assign a category" replaces Approve & Print. |
+| **Ticket not printed** | The warning shown on leaving the client detail screen (← Queue, a tab, or Logout) while any of the client's items is still Submitted. Offers Approve & Print, or leaving anyway ("Back to Queue without printing"); if an item has no category, "Assign a category" replaces Approve & Print. |
 | **Reprint** | Prints every Checked-In ticket for the client again. |
 | **Add one more item** | The desk adding an item for a client after check-in (`add_extra_work_order`). Not limited by max items. |
 | **Text flag** | The filled speech-bubble glyph beside `#priority` on a ticket, meaning this client will get a text when the item goes to a fixer. |

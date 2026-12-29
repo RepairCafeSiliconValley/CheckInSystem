@@ -328,7 +328,7 @@ export default function CoordinatorVisitorDetail({
   };
 
   const handleBack = () => {
-    if (hasPending) setLeaving({ label: "Return to Queue", go: saveAndGoBack });
+    if (hasPending) setLeaving({ label: "Back to Queue without printing", go: saveAndGoBack });
     else saveAndGoBack();
   };
 

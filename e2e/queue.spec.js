@@ -124,7 +124,7 @@ test("editing the client saves on blur and shows on the queue", async ({ page, e
   await expect(page.getByText("Saved")).toBeVisible();
   await expect.poll(async () => (await getAttendee(v.attendee.id)).last_name).toBe("Tester2");
   await page.getByRole("button", { name: "← Queue" }).click();
-  await page.getByRole("button", { name: "Return to Queue" }).click();
+  await page.getByRole("button", { name: "Back to Queue without printing" }).click();
   await expect(page.getByText("E2E Edit Tester2")).toBeVisible();
 });
 
@@ -137,7 +137,7 @@ test("volunteer flag toggles the VOL tag", async ({ page, event, asVolunteer }) 
   await expect(page.getByText("VOL", { exact: true })).toBeVisible();
   await expect.poll(async () => (await getAttendee(v.attendee.id)).is_volunteer).toBe(true);
   await page.getByRole("button", { name: "← Queue" }).click();
-  await page.getByRole("button", { name: "Return to Queue" }).click();
+  await page.getByRole("button", { name: "Back to Queue without printing" }).click();
   await expect(page.getByText("VOL", { exact: true })).toBeVisible();
 });
 
@@ -295,7 +295,7 @@ test("leaving an unprinted item warns; Approve & Print there prints it, and then
   await expect(notPrinted(page)).toHaveCount(0);
 });
 
-test("an item added after printing warns again, and Return to Queue leaves it Submitted", async ({ page, event, asVolunteer }) => {
+test("an item added after printing warns again, and Back to Queue without printing leaves it Submitted", async ({ page, event, asVolunteer }) => {
   const v = await checkIn(event.id, {
     firstName: "E2E Partly",
     items: [{ name: "E2E Lamp", description: "x" }, { name: "E2E Fan", description: "y" }],
@@ -304,7 +304,7 @@ test("an item added after printing warns again, and Return to Queue leaves it Su
   await openVisitor(page, asVolunteer, event.id, "E2E Partly Tester");
   await page.getByRole("button", { name: "← Queue" }).click();
   await expect(page.getByText(/^1 item hasn't been approved and printed/)).toBeVisible();
-  await page.getByRole("button", { name: "Return to Queue" }).click();
+  await page.getByRole("button", { name: "Back to Queue without printing" }).click();
   await expect(chip(page, "Submitted")).toHaveText("Submitted (1)");
   expect((await getWorkOrder(v.orders[1].id)).status).toBe("pending");
 });
@@ -314,12 +314,12 @@ test("the tab bar and Logout warn about an unprinted item too", async ({ page, e
   await openVisitor(page, asVolunteer, event.id, "E2E Tabs Tester");
 
   await page.getByRole("button", { name: "Queue", exact: true }).click();
-  await page.getByRole("button", { name: "Return to Queue" }).click();
+  await page.getByRole("button", { name: "Back to Queue without printing" }).click();
   await page.getByText("E2E Tabs Tester").click();
 
   await page.getByRole("button", { name: "Metrics", exact: true }).click();
   await expect(notPrinted(page)).toBeVisible();
-  await page.getByRole("button", { name: "Go to Metrics" }).click();
+  await page.getByRole("button", { name: "Go to Metrics without printing" }).click();
   await expect(page.getByRole("heading", { name: "Metrics" })).toBeVisible();
 
   // Off the client screen nothing warns.
@@ -327,7 +327,7 @@ test("the tab bar and Logout warn about an unprinted item too", async ({ page, e
   await page.getByText("E2E Tabs Tester").click();
   await page.getByRole("button", { name: /Logout/ }).click();
   await expect(notPrinted(page)).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Log out without printing" }).click();
   await expect(page.getByLabel("Volunteer password")).toBeVisible();
 });
 
@@ -407,7 +407,7 @@ test("below the limit, even with one item, the desk can add another", async ({ p
   await expect(page.getByText(`${one.baseCode}-2`)).toBeVisible();
   await expect(addExtraButton(page)).toBeVisible();
   await page.getByRole("button", { name: "← Queue" }).click();
-  await page.getByRole("button", { name: "Return to Queue" }).click();
+  await page.getByRole("button", { name: "Back to Queue without printing" }).click();
 
   await page.getByText("E2E Canceled Tester").click();
   await expect(addExtraButton(page)).toBeVisible();

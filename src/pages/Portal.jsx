@@ -293,13 +293,13 @@ export default function Portal() {
       onTabChange={(key) =>
         leaveVia(
           key === "queue"
-            ? "Return to Queue"
-            : `Go to ${TABS.find((t) => t.key === key).label}`,
+            ? "Back to Queue without printing"
+            : `Go to ${TABS.find((t) => t.key === key).label} without printing`,
           () => openTab(key),
         )
       }
       identity={isAdmin ? `${access.name} (admin)` : "Volunteer account"}
-      onLogout={() => leaveVia("Log out", handleLogout)}
+      onLogout={() => leaveVia("Log out without printing", handleLogout)}
     >
       {activeTab === "queue" && !selectedVisitorId && eventsUnavailable && (
         <EventsUnavailable
