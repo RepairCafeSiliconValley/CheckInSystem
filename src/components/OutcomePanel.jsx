@@ -2,12 +2,12 @@ import { useState } from "react";
 import Card from "./Card";
 import Input from "./Input";
 import Button from "./Button";
+import OutcomeChoices from "./OutcomeChoices";
 import TextArea from "./TextArea";
 import ItemDetailsCard from "./ItemDetailsCard";
 import { submitFixerOutcome } from "../lib/store";
 import { getSavedFixerName, saveFixerName } from "../lib/fixerName";
 import {
-  OUTCOMES,
   NOT_FIXED_REASONS,
   OTHER_REASON,
   NOTE_HINT,
@@ -15,13 +15,6 @@ import {
 
 // Shown by the ticket page once an item is With Fixer. Lifted from the old
 // /fix/:id page unchanged apart from the shared item card.
-
-const OUTCOME_EMOJI = {
-  Fixed: "✅",
-  Diagnosed: "🔍",
-  "Not Fixed": "❌",
-  "Taken Home": "🥡",
-};
 
 const heading = {
   fontFamily: "'Outfit', sans-serif",
@@ -102,9 +95,10 @@ export default function OutcomePanel({ workOrder, clientName, onSubmitted }) {
     padding,
     fontSize,
     border: isSelected ? "1.5px solid #1e3a6e" : "1.5px solid #d0d5dd",
-    background: isSelected ? "#eef2f9" : "#fff",
+    background: isSelected ? "#1e3a6e" : "#fff",
     fontWeight: isSelected ? 600 : 500,
-    color: submitting ? "#98a2b3" : isSelected ? "#1e3a6e" : "#475467",
+    color: isSelected ? "#fff" : "#475467",
+    opacity: submitting ? 0.5 : 1,
     cursor: submitting ? "not-allowed" : "pointer",
   });
 
@@ -137,20 +131,11 @@ export default function OutcomePanel({ workOrder, clientName, onSubmitted }) {
           Repair Outcome
           <span style={{ color: "#e07850" }}> *</span>
         </p>
-        <div
-          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}
-        >
-          {OUTCOMES.map((o) => (
-            <button
-              key={o}
-              onClick={() => handleSelectOutcome(o)}
-              disabled={submitting}
-              style={choiceStyle(o === selectedOutcome, "14px 12px", "14px")}
-            >
-              {OUTCOME_EMOJI[o]} {o}
-            </button>
-          ))}
-        </div>
+        <OutcomeChoices
+          selected={selectedOutcome}
+          onSelect={handleSelectOutcome}
+          disabled={submitting}
+        />
 
         {/* Not-Fixed reason — required when "Not Fixed" is selected */}
         {selectedOutcome === "Not Fixed" && (

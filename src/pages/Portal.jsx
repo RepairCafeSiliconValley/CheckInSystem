@@ -185,17 +185,17 @@ export default function Portal() {
     setPrintData(null);
   };
 
-  // `onlyIds` limits the tickets to those work orders: Approve & Print passes
-  // the items it just approved, so an item added after the first print doesn't
-  // re-print tickets already pinned to the board. Reprint passes nothing and
-  // gets every Checked-In ticket.
+  // `onlyIds` prints exactly those work orders, whatever their status: Approve &
+  // Print passes the items it just approved, so an item added after the first
+  // print doesn't re-print tickets already pinned to the board, and a card's
+  // Reprint Ticket passes its own item, which may be With Fixer. Reprint All
+  // Tickets passes nothing and gets every Checked-In ticket: not the Submitted
+  // items (never approved), nor the ones a fixer already took off the board.
   const handlePrint = async (attId, onlyIds = null) => {
     try {
       const { attendee, orders, event } = await fetchVisitorDetail(attId);
-      const printableOrders = orders.filter(
-        (w) =>
-          (w.status === "pending_assignment" || w.status === "pending") &&
-          (!onlyIds || onlyIds.includes(w.id)),
+      const printableOrders = orders.filter((w) =>
+        onlyIds ? onlyIds.includes(w.id) : w.status === "pending_assignment",
       );
       const abbreviated = attendee.last_name
         ? `${attendee.first_name} ${attendee.last_name.charAt(0).toUpperCase()}.`

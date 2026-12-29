@@ -1,8 +1,9 @@
-// Outline icons for the portal tab bar. Single-colour line drawings that take
+// Outline icons for the portal tab bar. `Icon`, the shared frame, also draws
+// the item cards' action icons (ItemActions.jsx). Single-colour line drawings that take
 // their colour from CSS `color` (stroke="currentColor"), so PortalShell can
 // colour active and inactive tabs exactly; emoji can't be recoloured evenly.
 
-function Icon({ children }) {
+export function Icon({ children }) {
   return (
     <svg
       width="22"

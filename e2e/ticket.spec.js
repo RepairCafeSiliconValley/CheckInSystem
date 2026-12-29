@@ -159,7 +159,7 @@ test("Fixed: success screen, then Already Completed on reload", async ({ page, e
   const { order } = await claimedItem(event);
   await page.goto(ticketPath(order.id));
   await page.getByLabel("Fixer Name").fill("E2E Fixer One");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await submit(page).click();
   await expect(page.getByRole("heading", { name: "Outcome Submitted" })).toBeVisible();
   await expect(page.getByText("has been marked as")).toContainText("E2E Lamp has been marked as Fixed");
@@ -176,15 +176,16 @@ test("Not Fixed needs a reason; Other takes a note the public page never shows",
   const { order } = await claimedItem(event);
   await page.goto(ticketPath(order.id));
   await page.getByLabel("Fixer Name").fill("E2E Fixer Two");
-  await page.getByRole("button", { name: "❌ Not Fixed" }).click();
+  await page.getByRole("button", { name: "Not Fixed", exact: true }).click();
   await expect(page.getByText("Why wasn't it fixed?")).toBeVisible();
   await expect(hint(page, "Select a reason it wasn't fixed to submit.")).toBeVisible();
   await expect(submit(page)).toBeDisabled();
 
   // Leaving Not Fixed clears the reason.
   await page.getByRole("button", { name: "Item too worn out" }).click();
-  await page.getByRole("button", { name: "🔍 Diagnosed" }).click();
-  await page.getByRole("button", { name: "❌ Not Fixed" }).click();
+  await page.getByRole("button", { name: "Diagnosed", exact: true }).click();
+  await page.getByRole("button", { name: "Not Fixed", exact: true }).click();
+  await expect(page.getByRole("button", { pressed: true })).toHaveText("Not Fixed");
   await expect(submit(page)).toBeDisabled();
 
   await page.getByRole("button", { name: "Other", exact: true }).click();
@@ -201,12 +202,12 @@ test("Not Fixed needs a reason; Other takes a note the public page never shows",
   await expect(page.getByText("missing screw")).toHaveCount(0);
 });
 
-for (const [button, outcome] of [["🔍 Diagnosed", "Diagnosed"], ["🥡 Taken Home", "Taken Home"]]) {
+for (const outcome of ["Diagnosed", "Taken Home"]) {
   test(`${outcome} is recorded`, async ({ page, event }) => {
     const { order } = await claimedItem(event);
     await page.goto(ticketPath(order.id));
     await page.getByLabel("Fixer Name").fill("E2E Fixer");
-    await page.getByRole("button", { name: button }).click();
+    await page.getByRole("button", { name: outcome, exact: true }).click();
     await submit(page).click();
     await expect(page.getByRole("heading", { name: "Outcome Submitted" })).toBeVisible();
     expect((await getWorkOrder(order.id)).outcome).toBe(outcome);
@@ -226,7 +227,7 @@ test("the last fixer name used is remembered on this device", async ({ page, eve
   await page.goto(ticketPath(first.order.id));
   await expect(page.getByLabel("Fixer Name")).toHaveValue("");
   await page.getByLabel("Fixer Name").fill("  E2E Pat  ");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await submit(page).click();
   await expect(page.getByRole("heading", { name: "Outcome Submitted" })).toBeVisible();
 
@@ -243,7 +244,7 @@ test("a failed submit doesn't remember the name; a name on the item wins over it
   const second = await claimedItem(event);
   await page.goto(ticketPath(first.order.id));
   await page.getByLabel("Fixer Name").fill("E2E Typo");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await page.route("**/rest/v1/rpc/submit_fixer_outcome", (route) => route.abort());
   await submit(page).click();
   await expect(page.getByText("Something went wrong. Please try again.")).toBeVisible();
@@ -252,7 +253,7 @@ test("a failed submit doesn't remember the name; a name on the item wins over it
   await expect(page.getByLabel("Fixer Name")).toHaveValue("");
 
   await page.getByLabel("Fixer Name").fill("E2E Pat");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await submit(page).click();
   await expect(page.getByRole("heading", { name: "Outcome Submitted" })).toBeVisible();
 
@@ -268,12 +269,12 @@ test("two open tabs: the first submission wins, the second gets an error", async
   await other.goto(ticketPath(order.id));
 
   await page.getByLabel("Fixer Name").fill("E2E First");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await submit(page).click();
   await expect(page.getByRole("heading", { name: "Outcome Submitted" })).toBeVisible();
 
   await other.getByLabel("Fixer Name").fill("E2E Second");
-  await other.getByRole("button", { name: "🔍 Diagnosed" }).click();
+  await other.getByRole("button", { name: "Diagnosed", exact: true }).click();
   await submit(other).click();
   await expect(other.getByText("Something went wrong. Please try again.")).toBeVisible();
   expect(await getWorkOrder(order.id)).toMatchObject({ outcome: "Fixed", fixer_name: "E2E First" });
@@ -283,7 +284,7 @@ test("a network failure shows an error and the retry succeeds", async ({ page, e
   const { order } = await claimedItem(event);
   await page.goto(ticketPath(order.id));
   await page.getByLabel("Fixer Name").fill("E2E Retry");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await page.route("**/rest/v1/rpc/submit_fixer_outcome", (route) => route.abort());
   await submit(page).click();
   await expect(page.getByText("Something went wrong. Please try again.")).toBeVisible();
