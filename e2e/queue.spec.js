@@ -84,7 +84,7 @@ test("search matches name, email, phone, zip, code and item, case-insensitively"
   await checkIn(event.id, { firstName: "E2E Bob", zip: "94040", items: [{ name: "E2E Bike", description: "z" }] });
   await asVolunteer(`/admin?event=${event.id}`);
 
-  const search = page.getByPlaceholder("Search by name, email, phone, ID, or item...");
+  const search = page.getByPlaceholder("Search by name, email, phone, ID, item, or fixer...");
   for (const q of ["e2e alice", "ALICE@EXAMPLE", "555010", "95035", `${a.baseCode}-1`.toLowerCase(), "toaster"]) {
     await search.fill(q);
     await expect(page.getByText("E2E Alice Tester")).toBeVisible();
@@ -95,6 +95,37 @@ test("search matches name, email, phone, zip, code and item, case-insensitively"
   await search.fill("");
   await chip(page, "Completed").click();
   await expect(page.getByText("No clients in this category.")).toBeVisible();
+});
+
+test("search matches the fixer's name, which shows on the item once a fixer has it", async ({ page, event, asVolunteer }) => {
+  const a = await checkIn(event.id, { firstName: "E2E Alice" });
+  const b = await checkIn(event.id, { firstName: "E2E Bob" });
+  const c = await checkIn(event.id, { firstName: "E2E Cara" });
+  const d = await checkIn(event.id, { firstName: "E2E Dan" });
+  for (const { orders } of [a, b, c]) await markPrinted(orders[0].id);
+  await updateWorkOrder(a.orders[0].id, { status: "assigned", fixer_name: "Maria G." });
+  await updateWorkOrder(b.orders[0].id, { status: "completed", outcome: "Fixed", fixer_name: "Maria" });
+  // Back on the board after an undone outcome: the name is kept, but nobody has it.
+  await updateWorkOrder(c.orders[0].id, { fixer_name: "Maria" });
+  // A canceled item keeps its fixer's name too.
+  await updateWorkOrder(d.orders[0].id, { status: "canceled", cancel_reason: "Other", fixer_name: "Sam" });
+  await asVolunteer(`/admin?event=${event.id}`);
+
+  const names = page.getByText(/^E2E (Alice|Bob|Cara|Dan) Tester$/);
+  await expect(names).toHaveCount(4);
+  const search = page.getByPlaceholder("Search by name, email, phone, ID, item, or fixer...");
+  await search.fill("MARIA");
+  await expect(names).toHaveText(["E2E Bob Tester", "E2E Alice Tester"]);
+  await expect(page.getByText("Currently with Maria G.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Completed by Maria", { exact: true })).toBeVisible();
+
+  await chip(page, "With Fixer").click();
+  await expect(names).toHaveText(["E2E Alice Tester"]);
+  await chip(page, "All").click();
+
+  await search.fill("sam");
+  await expect(names).toHaveText(["E2E Dan Tester"]);
+  await expect(page.getByText("Was with Sam", { exact: true })).toBeVisible();
 });
 
 test("switching events reloads the list for that event", async ({ page, event, asVolunteer }) => {
