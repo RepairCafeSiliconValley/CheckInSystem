@@ -134,6 +134,8 @@ src/
 │   ├── ClaimPanel.jsx      # Ticket page: a fixer claims an item
 │   ├── OutcomePanel.jsx    # Ticket page: a fixer records the outcome
 │   ├── RecordOutcome.jsx   # Front desk: record an outcome
+│   ├── OutcomeChoices.jsx  # The four outcome buttons, shared by the two above
+│   ├── ItemActions.jsx     # Front desk: the row of five actions on an item's card
 │   ├── AssignFixer.jsx     # Front desk: assign a printed item to a fixer
 │   ├── TextOptInStep.jsx   # Check-in: "Get a text when it's your turn"
 │   └── WaiverStep.jsx      # Check-in: waiver acceptance
@@ -227,7 +229,8 @@ bar until the two merged. All other routes redirect to `/`.
 3. Open a client to review and edit their details and items — including weight in kg when the
    event has `collect_weight` on. Every item needs a category before printing.
 4. **Approve & Print** prints one ticket per item and moves the items to **Checked-In**. The tickets
-   go on the board for fixers. **Reprint** prints them again; **Add one more item** adds an item at
+   go on the board for fixers. **Reprint Ticket** on an item prints that one again, **Reprint All
+   Tickets** prints every Checked-In one; **Add one more item** adds an item at
    the desk, with no item limit. Leaving a client who still has a **Submitted** item (never approved
    and printed) shows a **Ticket not printed** warning.
 5. The desk can also **Assign to Fixer** (the same as a fixer claiming it), **Add Back to Board** to

@@ -2,14 +2,8 @@ import { useState } from "react";
 import Input from "./Input";
 import TextArea from "./TextArea";
 import Button from "./Button";
-import { OUTCOMES, NOT_FIXED_REASONS, OTHER_REASON, NOTE_HINT } from "../lib/constants";
-
-const OUTCOME_EMOJI = {
-  Fixed: "✅",
-  Diagnosed: "🔍",
-  "Not Fixed": "❌",
-  "Taken Home": "🥡",
-};
+import OutcomeChoices from "./OutcomeChoices";
+import { NOT_FIXED_REASONS, OTHER_REASON, NOTE_HINT } from "../lib/constants";
 
 // Volunteer-side outcome recording for a printed (pending_assignment) work order.
 // Mirrors the ticket page (/T/:code): pick an outcome (plus a reason for
@@ -59,15 +53,16 @@ export default function RecordOutcome({
     }
   };
 
-  const choiceStyle = (isSelected, compact) => ({
-    padding: compact ? "8px 12px" : "10px 12px",
+  const choiceStyle = (isSelected) => ({
+    padding: "8px 12px",
     borderRadius: "8px",
     border: isSelected ? "1.5px solid #1e3a6e" : "1.5px solid #d0d5dd",
-    background: isSelected ? "#eef2f9" : "#fff",
+    background: isSelected ? "#1e3a6e" : "#fff",
     fontFamily: "'Outfit', sans-serif",
-    fontSize: compact ? "12px" : "13px",
+    fontSize: "12px",
     fontWeight: isSelected ? 600 : 500,
-    color: submitting ? "#98a2b3" : isSelected ? "#1e3a6e" : "#475467",
+    color: isSelected ? "#fff" : "#475467",
+    opacity: submitting ? 0.5 : 1,
     cursor: submitting ? "not-allowed" : "pointer",
     transition: "all 0.15s",
   });
@@ -92,24 +87,12 @@ export default function RecordOutcome({
       >
         Record Outcome:
       </p>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 8,
-        }}
-      >
-        {OUTCOMES.map((o) => (
-          <button
-            key={o}
-            onClick={() => handleSelectOutcome(o)}
-            disabled={submitting}
-            style={choiceStyle(o === selectedOutcome, false)}
-          >
-            {OUTCOME_EMOJI[o]} {o}
-          </button>
-        ))}
-      </div>
+      <OutcomeChoices
+        selected={selectedOutcome}
+        onSelect={handleSelectOutcome}
+        disabled={submitting}
+        singleRow
+      />
 
       {/* Not-Fixed reason — required when "Not Fixed" is selected */}
       {selectedOutcome === "Not Fixed" && (
@@ -137,7 +120,7 @@ export default function RecordOutcome({
                 key={r}
                 onClick={() => setNotFixedReason(r)}
                 disabled={submitting}
-                style={choiceStyle(r === notFixedReason, true)}
+                style={choiceStyle(r === notFixedReason)}
               >
                 {r}
               </button>

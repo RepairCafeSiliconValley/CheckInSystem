@@ -64,7 +64,7 @@ test("queue lists visitors newest first with counts, chips and contact line", as
   await expect(names).toHaveText(["E2E Bob Tester", "E2E Alice Tester"]);
   await expect(page.getByText("alice@example.com · 4085550101 · 95035")).toBeVisible();
   await expect(page.getByText(`${a.baseCode}-1`)).toBeVisible();
-  await expect(page.getByText("P2")).toBeVisible();
+  await expect(page.getByText("P2", { exact: true })).toBeVisible();
 });
 
 test("a new check-in appears live without reloading", async ({ page, event, asVolunteer }) => {
@@ -227,11 +227,11 @@ test("approve & print needs every category, then prints and marks items Checked-
   }
 
   await page.getByRole("button", { name: "← Client" }).click();
-  await expect(page.getByRole("button", { name: /Reprint Tickets/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Reprint All Tickets/ })).toBeVisible();
   // Printing moved the items to Checked-In, which is what offers the outcome
   // action. The panel itself is collapsed behind this button.
   await expect(
-    page.getByRole("button", { name: "✅ Record Outcome" }).first(),
+    page.getByRole("button", { name: "Record Outcome" }).first(),
   ).toBeVisible();
   await page.getByRole("button", { name: "← Queue" }).click();
   await expect(chip(page, "Checked-In")).toHaveText("Checked-In (2)");
@@ -451,7 +451,7 @@ test("after printing, an extra item can still be added and prints on its own", a
 
   // Reprint still gives every Checked-In ticket.
   await page.getByRole("button", { name: "← Client" }).click();
-  await page.getByRole("button", { name: /Reprint Tickets/ }).click();
+  await page.getByRole("button", { name: /Reprint All Tickets/ }).click();
   await expect(page.locator(".print-ticket")).toHaveCount(3);
 
   const rows = await checkInRows(event.id, v.baseCode);
@@ -465,6 +465,118 @@ test("reprint shows the printed items' tickets again", async ({ page, event, asV
   await page.getByRole("button", { name: /Reprint Ticket/ }).click();
   await expect(page.locator(".print-ticket")).toHaveCount(1);
   await expect(page.getByText("E2E Reprint T.").first()).toBeVisible();
+});
+
+// An item card is found by its item code, which only its own card shows.
+const itemCard = (page, code) =>
+  page
+    .locator("div")
+    .filter({ has: page.getByText(code, { exact: true }) })
+    .filter({ has: page.getByRole("button", { name: "Cancel item" }) })
+    .last();
+
+test("a card's Reprint Ticket prints only that item, with an edit just typed", async ({ page, asVolunteer }) => {
+  const event = await createEvent({ max_items: 2 });
+  const v = await checkIn(event.id, {
+    firstName: "E2E Single",
+    items: [{ name: "E2E Lamp", description: "Flickers" }, { name: "E2E Radio", description: "No sound" }],
+  });
+  for (const o of v.orders) await markPrinted(o.id);
+  await openVisitor(page, asVolunteer, event.id, "E2E Single Tester");
+
+  const card = itemCard(page, `${v.baseCode}-2`);
+  await card.getByLabel("Item Name").fill("E2E Clock Radio");
+  await card.getByRole("button", { name: "Reprint Ticket" }).click();
+
+  const ticket = page.locator(".print-ticket");
+  await expect(ticket).toHaveCount(1);
+  await expect(ticket).toContainText("E2E Clock Radio");
+  await expect(page.getByText("pinned to the board")).toBeVisible();
+});
+
+test("a With Fixer ticket reprints from its card, but not with Reprint All Tickets", async ({ page, asVolunteer }) => {
+  const event = await createEvent({ max_items: 3 });
+  const v = await checkIn(event.id, {
+    firstName: "E2E Fixer",
+    items: [
+      { name: "E2E Lamp", description: "Flickers" },
+      { name: "E2E Radio", description: "No sound" },
+      { name: "E2E Toaster", description: "No heat" },
+    ],
+  });
+  for (const o of v.orders) await markPrinted(o.id);
+  const taken = v.orders.find((o) => o.code === `${v.baseCode}-3`);
+  await updateWorkOrder(taken.id, { status: "assigned", fixer_name: "E2E Evan" });
+  await openVisitor(page, asVolunteer, event.id, "E2E Fixer Tester");
+
+  await itemCard(page, `${v.baseCode}-3`).getByRole("button", { name: "Reprint Ticket" }).click();
+  const ticket = page.locator(".print-ticket");
+  await expect(ticket).toHaveCount(1);
+  await expect(ticket).toContainText("E2E Toaster");
+  // It goes back to the fixer, so the preview doesn't mention the board.
+  await expect(page.getByText("pinned to the board")).toHaveCount(0);
+  // Reprinting doesn't take the item away from its fixer.
+  expect(await getWorkOrder(taken.id)).toMatchObject({ status: "assigned", fixer_name: "E2E Evan" });
+
+  await page.getByRole("button", { name: "← Client" }).click();
+  await page.getByRole("button", { name: "🖨️ Reprint All Tickets" }).click();
+  await expect(ticket).toHaveCount(2);
+  await expect(ticket.getByText("E2E Toaster")).toHaveCount(0);
+});
+
+test("item cards show the same five actions in the same order, disabling what doesn't apply", async ({ page, asVolunteer }) => {
+  const event = await createEvent({ max_items: 3 });
+  const v = await checkIn(event.id, {
+    firstName: "E2E Row",
+    items: [1, 2, 3].map((n) => ({ name: `E2E Item ${n}`, description: "Broken" })),
+  });
+  const byCode = (n) => v.orders.find((o) => o.code === `${v.baseCode}-${n}`);
+  await markPrinted(byCode(2).id);
+  await markPrinted(byCode(3).id);
+  await updateWorkOrder(byCode(3).id, { status: "assigned", fixer_name: "E2E Evan" });
+  await openVisitor(page, asVolunteer, event.id, "E2E Row Tester");
+
+  const actions = ["Assign to Fixer", "Add Back to Board", "Record Outcome", "Reprint Ticket", "Cancel item"];
+  const enabled = {
+    1: ["Cancel item"], // Submitted
+    2: ["Assign to Fixer", "Record Outcome", "Reprint Ticket", "Cancel item"], // Checked-In
+    3: ["Add Back to Board", "Record Outcome", "Reprint Ticket", "Cancel item"], // With Fixer
+  };
+  for (const n of [1, 2, 3]) {
+    const buttons = itemCard(page, `${v.baseCode}-${n}`).getByRole("button");
+    await expect(buttons).toHaveText(actions);
+    for (const [i, name] of actions.entries()) {
+      await expect(buttons.nth(i), `item ${n}: ${name}`).toBeEnabled({ enabled: enabled[n].includes(name) });
+    }
+  }
+});
+
+test("printed tickets can be reprinted while a new item is still Submitted", async ({ page, asVolunteer }) => {
+  const event = await createEvent({ max_items: 3 });
+  const v = await checkIn(event.id, {
+    firstName: "E2E Mixed",
+    items: [
+      { name: "E2E Lamp", description: "Flickers" },
+      { name: "E2E Radio", description: "No sound" },
+      { name: "E2E Toaster", description: "No heat" },
+    ],
+  });
+  const byCode = (n) => v.orders.find((o) => o.code === `${v.baseCode}-${n}`);
+  await markPrinted(byCode(1).id);
+  await openVisitor(page, asVolunteer, event.id, "E2E Mixed Tester");
+
+  // Only the printed item offers a reprint, and one ticket needs no "All".
+  await expect(page.getByRole("button", { name: /Reprint/, disabled: false })).toHaveCount(1);
+  await expect(itemCard(page, `${v.baseCode}-1`).getByRole("button", { name: "Reprint Ticket" })).toBeEnabled();
+
+  await markPrinted(byCode(2).id);
+  await page.reload();
+  await page.getByText("E2E Mixed Tester").click();
+  await page.getByRole("button", { name: "🖨️ Reprint All Tickets" }).click();
+  // The Submitted item was never approved, so it isn't printed.
+  await expect(page.locator(".print-ticket")).toHaveCount(2);
+  await expect(page.locator(".print-ticket").getByText("E2E Toaster")).toHaveCount(0);
+  expect((await getWorkOrder(byCode(3).id)).status).toBe("pending");
 });
 
 test("Back to Queue on the print preview goes straight to the queue", async ({ page, event, asVolunteer }) => {

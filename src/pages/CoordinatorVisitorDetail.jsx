@@ -6,6 +6,7 @@ import Select from "../components/Select";
 import TextArea from "../components/TextArea";
 import Button from "../components/Button";
 import Modal from "../components/Modal";
+import ItemActions from "../components/ItemActions";
 import Badge from "../components/Badge";
 import StatusBadge from "../components/StatusBadge";
 import RecordOutcome from "../components/RecordOutcome";
@@ -44,7 +45,7 @@ function itemFields(e) {
   };
 }
 
-// Collapses an open action panel back to the button stack. Same de-emphasised
+// Collapses an open action panel back to the button row. Same de-emphasised
 // link the cancel picker has always used, shared by all the panels.
 function NeverMind({ onClick }) {
   return (
@@ -333,9 +334,9 @@ export default function CoordinatorVisitorDetail({
   };
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
-  const hasPendingAssignment = orders.some(
+  const checkedInCount = orders.filter(
     (o) => o.status === "pending_assignment",
-  );
+  ).length;
   const allCategoriesAssigned = orders
     .filter((o) => o.status === "pending")
     .every(
@@ -371,7 +372,15 @@ export default function CoordinatorVisitorDetail({
     onPrint(attendeeId, approved);
   };
 
-  const reprintAll = () => {
+  // Both reprints save first: the usual reason to reprint is a correction just
+  // typed, and the preview reads the item back from the database.
+  const reprintOne = async (woId) => {
+    await saveAll();
+    onPrint(attendeeId, [woId]);
+  };
+
+  const reprintAll = async () => {
+    await saveAll();
     onPrint(attendeeId);
   };
 
@@ -819,10 +828,10 @@ export default function CoordinatorVisitorDetail({
               </p>
             )}
 
-            {/* Per-item actions. Collapsed to a button stack by default: the
+            {/* Per-item actions. Collapsed to a button row by default: the
                 outcome panel used to sit open on every Checked-In and With
                 Fixer card, and it is rarely filled in at the desk. Each button
-                swaps the stack for its own panel; "Never mind" brings it back. */}
+                swaps the row for its own panel; "Never mind" brings it back. */}
             {(wo.status === "pending" ||
               wo.status === "pending_assignment" ||
               wo.status === "assigned") && (
@@ -928,45 +937,14 @@ export default function CoordinatorVisitorDetail({
                 )}
 
                 {actionFor(wo.id) === null && (
-                  <div style={{ display: "grid", gap: 8 }}>
-                    {/* Printed and waiting on the board: the desk can claim
-                        it for a fixer who took the ticket without scanning. */}
-                    {wo.status === "pending_assignment" && (
-                      <Button
-                        variant="outline"
-                        onClick={() => openAction(wo.id, "assign")}
-                        style={{ fontSize: "14px", padding: "11px 14px" }}
-                      >
-                        👤 Assign to Fixer
-                      </Button>
-                    )}
-                    {(wo.status === "pending_assignment" ||
-                      wo.status === "assigned") && (
-                      <Button
-                        variant="outline"
-                        onClick={() => openAction(wo.id, "outcome")}
-                        style={{ fontSize: "14px", padding: "11px 14px" }}
-                      >
-                        ✅ Record Outcome
-                      </Button>
-                    )}
-                    {wo.status === "assigned" && (
-                      <Button
-                        variant="outline"
-                        onClick={() => openAction(wo.id, "unclaim")}
-                        style={{ fontSize: "14px", padding: "11px 14px" }}
-                      >
-                        ↩️ Add Back to Board
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      onClick={() => openAction(wo.id, "cancel")}
-                      style={{ fontSize: "14px", padding: "11px 14px" }}
-                    >
-                      ✕ Cancel item
-                    </Button>
-                  </div>
+                  <ItemActions
+                    status={wo.status}
+                    onAction={(action) =>
+                      action === "reprint"
+                        ? reprintOne(wo.id)
+                        : openAction(wo.id, action)
+                    }
+                  />
                 )}
               </div>
             )}
@@ -1104,13 +1082,10 @@ export default function CoordinatorVisitorDetail({
           </>
         )}
 
-        {hasPendingAssignment && !hasPending && (
+        {/* A single ticket is reprinted from its own card. */}
+        {checkedInCount > 1 && (
           <Button variant="outline" onClick={reprintAll}>
-            🖨️ Reprint{" "}
-            {orders.filter((o) => o.status === "pending_assignment").length ===
-            1
-              ? "Ticket"
-              : "Tickets"}
+            🖨️ Reprint All Tickets
           </Button>
         )}
       </div>

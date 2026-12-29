@@ -13,11 +13,11 @@ async function openVisitor(page, asVolunteer, eventId, name) {
 
 const submit = (page) => page.getByRole("button", { name: "Submit Outcome" });
 
-// The volunteer card collapses its actions to a button stack, so the outcome
+// The volunteer card collapses its actions to a button row, so the outcome
 // panel has to be opened before anything inside it can be driven. Distinct from
 // "Submit Outcome" above, which is the panel's own commit button.
 const openOutcome = (page) =>
-  page.getByRole("button", { name: "✅ Record Outcome" }).click();
+  page.getByRole("button", { name: "Record Outcome" }).click();
 
 test("record Fixed with a saved fixer name, then edit it back to Checked-In", async ({ page, event, asVolunteer }) => {
   const v = await checkIn(event.id, { firstName: "E2E Outcome" });
@@ -32,7 +32,7 @@ test("record Fixed with a saved fixer name, then edit it back to Checked-In", as
   await expect(page.getByLabel("Fixer Name (optional)")).toHaveValue("E2E Staff Fixer");
   await expect(submit(page)).toBeDisabled();
   await expect(page.getByText("Select an outcome to submit.")).toBeVisible();
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await submit(page).click();
 
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
@@ -61,7 +61,7 @@ test("Not Fixed from the volunteer side needs a reason and shows it, with the no
   await openVisitor(page, asVolunteer, event.id, "E2E NotFixed Tester");
 
   await openOutcome(page);
-  await page.getByRole("button", { name: "❌ Not Fixed" }).click();
+  await page.getByRole("button", { name: "Not Fixed", exact: true }).click();
   await expect(submit(page)).toBeDisabled();
   await expect(page.getByText("Select a reason it wasn't fixed to submit.")).toBeVisible();
   await page.getByRole("button", { name: "Other", exact: true }).click();
@@ -100,12 +100,12 @@ test("cancel an unprinted item, then undo returns it to Submitted", async ({ pag
   const id = v.orders[0].id;
   await openVisitor(page, asVolunteer, event.id, "E2E Cancel Tester");
 
-  await page.getByRole("button", { name: "✕ Cancel item" }).click();
+  await page.getByRole("button", { name: "Cancel item" }).click();
   await expect(page.getByText("Cancel reason:")).toBeVisible();
   await page.getByRole("button", { name: "Never mind" }).click();
   await expect(page.getByText("Cancel reason:")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "✕ Cancel item" }).click();
+  await page.getByRole("button", { name: "Cancel item" }).click();
   await page.getByRole("button", { name: "Client left" }).click();
   await expect(page.getByText("Cancelled — Client left")).toBeVisible();
   await expect(page.getByRole("button", { name: /Approve & Print/ })).toHaveCount(0);
@@ -129,7 +129,7 @@ test("cancel a printed item with Other and a note; undo returns it to Checked-In
   await updateWorkOrder(id, { fixer_name: "E2E Cancel Fixer" });
   await openVisitor(page, asVolunteer, event.id, "E2E CancelPrinted Tester");
 
-  await page.getByRole("button", { name: "✕ Cancel item" }).click();
+  await page.getByRole("button", { name: "Cancel item" }).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
   await page.getByLabel("Details (optional)").fill("E2E cancel note");
   await expect(page.getByText("Don't include names or contact details. Notes are included in data exports.")).toBeVisible();
@@ -153,7 +153,7 @@ test("cancel a printed item with Other and a note; undo returns it to Checked-In
 // claim-and-notify, like the fixer's own claim on the ticket page.
 
 const openAssign = (page) =>
-  page.getByRole("button", { name: "👤 Assign to Fixer" }).click();
+  page.getByRole("button", { name: "Assign to Fixer" }).click();
 
 test("the desk assigns a printed item to a fixer without texting", async ({ page, event, asVolunteer }) => {
   const v = await checkIn(event.id, { firstName: "E2E Assign" });
@@ -198,8 +198,8 @@ test("a textable client gets both assign buttons", async ({ page, event, asVolun
 test("an unprinted item can't be assigned yet", async ({ page, event, asVolunteer }) => {
   await checkIn(event.id, { firstName: "E2E Unprinted" });
   await openVisitor(page, asVolunteer, event.id, "E2E Unprinted Tester");
-  await expect(page.getByRole("button", { name: "✕ Cancel item" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "👤 Assign to Fixer" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancel item" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Assign to Fixer" })).toBeDisabled();
 });
 
 test("assigning doesn't overwrite a fixer who claimed by QR meanwhile", async ({ page, event, asVolunteer }) => {
@@ -255,7 +255,7 @@ test("a fixer page left open cannot overwrite a cancel", async ({ page, event })
   await updateWorkOrder(id, { status: "canceled", cancel_reason: "Mistake", completed_at: new Date().toISOString() });
 
   await page.getByLabel("Fixer Name").fill("E2E Late Fixer");
-  await page.getByRole("button", { name: "✅ Fixed" }).click();
+  await page.getByRole("button", { name: "Fixed", exact: true }).click();
   await page.getByRole("button", { name: "Submit Outcome" }).click();
   await expect(page.getByText("Something went wrong. Please try again.")).toBeVisible({ timeout: 5_000 });
   expect((await getWorkOrder(id)).status).toBe("canceled");

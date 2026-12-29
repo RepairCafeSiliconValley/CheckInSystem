@@ -113,8 +113,11 @@ export default function PrintTickets({
             marginBottom: 16,
           }}
         >
-          Preview of {ticketLabel.toLowerCase()} that will be printed and pinned
-          to the board.
+          Preview of {ticketLabel.toLowerCase()} that will be printed
+          {/* A With Fixer item's reprint goes to its fixer, not the board. */}
+          {workOrders.some((wo) => wo.status === "assigned")
+            ? "."
+            : " and pinned to the board."}
         </p>
       </div>
 
