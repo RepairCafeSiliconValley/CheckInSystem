@@ -223,7 +223,7 @@ bar until the two merged. All other routes redirect to `/`.
 1. Sign in at `/admin` with the volunteer password (or as an admin), and pick the event.
 2. The queue lists clients, newest first, updating live. Filter chips count items by status:
    **Submitted / Checked-In / With Fixer / Completed / Cancelled**. Search matches name, email,
-   phone, ZIP, code or item.
+   phone, ZIP, code, item or fixer.
 3. Open a client to review and edit their details and items — including weight in kg when the
    event has `collect_weight` on. Every item needs a category before printing.
 4. **Approve & Print** prints one ticket per item and moves the items to **Checked-In**. The tickets

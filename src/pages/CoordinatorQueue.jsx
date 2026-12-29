@@ -55,6 +55,14 @@ function SubmittedTime({ group }) {
   );
 }
 
+// The fixer to show and search for on an item. Undoing an outcome or a cancel
+// keeps fixer_name on an item that is back on the board, where nobody has it,
+// so the name only counts once the item is with a fixer or finished.
+const shownFixer = (o) =>
+  ["assigned", "completed", "canceled"].includes(o.status)
+    ? o.fixer_name?.trim() || ""
+    : "";
+
 export default function CoordinatorQueue({
   onSelectVisitor,
   selectedEventId,
@@ -113,7 +121,8 @@ export default function CoordinatorQueue({
       g.orders.some(
         (o) =>
           o.code.toLowerCase().includes(q) ||
-          o.item_name.toLowerCase().includes(q),
+          o.item_name.toLowerCase().includes(q) ||
+          shownFixer(o).toLowerCase().includes(q),
       );
     return matchesFilter && matchesSearch;
   });
@@ -234,7 +243,7 @@ export default function CoordinatorQueue({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, email, phone, ID, or item..."
+          placeholder="Search by name, email, phone, ID, item, or fixer..."
           style={{
             width: "100%",
             padding: "11px 14px",
@@ -379,9 +388,23 @@ export default function CoordinatorQueue({
                   fontSize: "13px",
                   color: "#344054",
                   flex: 1,
+                  minWidth: 0,
+                  overflowWrap: "anywhere",
                 }}
               >
                 {o.item_name}
+                {shownFixer(o) && (
+                  <span
+                    style={{
+                      display: "block",
+                      fontSize: "12px",
+                      color: "#667085",
+                      marginTop: 1,
+                    }}
+                  >
+                    {o.status === "assigned" ? "With" : "by"} {shownFixer(o)}
+                  </span>
+                )}
               </span>
               <Badge
                 text={`P${o.priority}`}
