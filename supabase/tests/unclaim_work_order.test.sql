@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(16);
 
 -- ── Fixtures (as postgres, bypassing RLS) ──
 insert into events (id, name, date, is_open, collect_phone)
@@ -38,11 +38,24 @@ select throws_ok(
 
 
 -- ════ Anon cannot unclaim ════
+-- Refused by the missing EXECUTE grant, before the function's own check runs.
 set local role anon;
 select throws_ok(
   $$ select public.unclaim_work_order('e0000000-0000-0000-0000-000000000003') $$,
+  '42501', null, 'anon cannot unclaim a work order');
+reset role;
+
+
+-- ════ Nor can a stray signed-in user ════
+-- Signed in, so the grant lets them call it; can_access_queue() refuses them.
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"role":"authenticated","sub":"e0000000-0000-0000-0000-0000000000bb","email":"stray@example.com"}',
+  true);
+select throws_ok(
+  $$ select public.unclaim_work_order('e0000000-0000-0000-0000-000000000003') $$,
   '42501', 'Only volunteers and admins can unclaim items',
-  'anon cannot unclaim a work order');
+  'a stray signed-in user cannot unclaim a work order');
 reset role;
 
 
