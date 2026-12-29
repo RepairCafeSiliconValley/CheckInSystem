@@ -63,6 +63,14 @@ const shownFixer = (o) =>
     ? o.fixer_name?.trim() || ""
     : "";
 
+// What the card says before the fixer's name. A cancelled item may have been
+// with a fixer, but nobody completed it.
+const FIXER_LABELS = {
+  assigned: "Currently with",
+  completed: "Completed by",
+  canceled: "Was with",
+};
+
 export default function CoordinatorQueue({
   onSelectVisitor,
   selectedEventId,
@@ -402,7 +410,7 @@ export default function CoordinatorQueue({
                       marginTop: 1,
                     }}
                   >
-                    {o.status === "assigned" ? "With" : "by"} {shownFixer(o)}
+                    {FIXER_LABELS[o.status]} {shownFixer(o)}
                   </span>
                 )}
               </span>

@@ -116,8 +116,8 @@ test("search matches the fixer's name, which shows on the item once a fixer has 
   const search = page.getByPlaceholder("Search by name, email, phone, ID, item, or fixer...");
   await search.fill("MARIA");
   await expect(names).toHaveText(["E2E Bob Tester", "E2E Alice Tester"]);
-  await expect(page.getByText("With Maria G.", { exact: true })).toBeVisible();
-  await expect(page.getByText("by Maria", { exact: true })).toBeVisible();
+  await expect(page.getByText("Currently with Maria G.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Completed by Maria", { exact: true })).toBeVisible();
 
   await chip(page, "With Fixer").click();
   await expect(names).toHaveText(["E2E Alice Tester"]);
@@ -125,7 +125,7 @@ test("search matches the fixer's name, which shows on the item once a fixer has 
 
   await search.fill("sam");
   await expect(names).toHaveText(["E2E Dan Tester"]);
-  await expect(page.getByText("by Sam", { exact: true })).toBeVisible();
+  await expect(page.getByText("Was with Sam", { exact: true })).toBeVisible();
 });
 
 test("switching events reloads the list for that event", async ({ page, event, asVolunteer }) => {
