@@ -357,18 +357,12 @@ export default function CoordinatorVisitorDetail({
     await loadData();
   };
 
-  // Prints only the items approved here, so tickets already on the board
-  // aren't printed twice when an item is added after the first print.
+  // Previews only the items approved here, so tickets already on the board
+  // aren't printed twice when an item is added after the first print. The items
+  // stay Submitted until Print is pressed on the preview (see PrintTickets).
   const approveAndPrint = async () => {
     await saveAll();
     const approved = orders.filter((wo) => wo.status === "pending").map((wo) => wo.id);
-    for (const id of approved) {
-      await updateWorkOrder(id, {
-        status: "pending_assignment",
-        printed_at: new Date().toISOString(),
-      });
-    }
-    await loadData();
     onPrint(attendeeId, approved);
   };
 

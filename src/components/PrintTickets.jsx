@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Button from "./Button";
+import Modal from "./Modal";
 import TicketCodeBadge, {
   TICKET_CODE_BADGE_MODE,
   VolunteerPill,
@@ -44,6 +45,9 @@ export default function PrintTickets({
   // caller that hasn't been updated makes no promise it can't keep.
   canTextClient = false,
   submittedAt,
+  // Saves the given item ids as Checked-In. Called when Print is pressed, with
+  // the Submitted items only, so a reprint never changes a status.
+  onMarkPrinted,
   onClose,
   // Optional: straight back to the queue, skipping the visitor detail. The
   // front desk's next step after printing is the next visitor, and "← Back"
@@ -60,11 +64,46 @@ export default function PrintTickets({
   // Not an automatic return on afterprint: that also fires when the dialog is
   // cancelled, and a jammed ticket needs the preview to print again.
   const [printed, setPrinted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  // Whether the "Ticket not printed" warning is up.
+  const [leaving, setLeaving] = useState(false);
 
-  const handlePrint = useCallback(() => {
+  // Items still Submitted when the preview opened. Pressing Print is what makes
+  // them Checked-In; the browser can't tell us whether paper came out.
+  const submittedIds = workOrders
+    .filter((wo) => wo.status === "pending")
+    .map((wo) => wo.id);
+  const unprintedCount = printed ? 0 : submittedIds.length;
+
+  // Saves before printing, so a ticket never reaches the board while its item
+  // still says Submitted. If the save fails nothing prints and Print can be
+  // pressed again.
+  const handlePrint = async () => {
+    setLeaving(false);
+    setSaveFailed(false);
+    if (unprintedCount > 0) {
+      setSaving(true);
+      try {
+        await onMarkPrinted(submittedIds);
+      } catch (err) {
+        console.error("Failed to mark tickets printed:", err);
+        setSaveFailed(true);
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
     setPrinted(true);
     setTimeout(() => window.print(), 50);
-  }, []);
+  };
+
+  // ← Client needs no warning: the client screen still shows the items as
+  // Submitted, and warns when it is left.
+  const handleDone = () => {
+    if (unprintedCount > 0) setLeaving(true);
+    else onDone();
+  };
 
   const ticketLabel =
     workOrders.length === 1 ? "Ticket" : `${workOrders.length} Tickets`;
@@ -72,6 +111,34 @@ export default function PrintTickets({
   return (
     <div>
       <div className="no-print">
+        {leaving && (
+          <Modal
+            title={unprintedCount === 1 ? "Ticket not printed" : "Tickets not printed"}
+            onClose={() => setLeaving(false)}
+          >
+            <p
+              style={{
+                fontFamily: "'Outfit', sans-serif",
+                fontSize: "14px",
+                color: "#475467",
+                margin: "0 0 16px 0",
+                lineHeight: 1.5,
+              }}
+            >
+              {unprintedCount === 1
+                ? "1 ticket hasn't been printed, so fixers won't see it on the board."
+                : `${unprintedCount} tickets haven't been printed, so fixers won't see them on the board.`}
+            </p>
+            <div style={{ display: "grid", gap: 8 }}>
+              <Button variant="coral" onClick={handlePrint}>
+                Print
+              </Button>
+              <Button variant="outline" onClick={onDone}>
+                Back to Queue without printing
+              </Button>
+            </div>
+          </Modal>
+        )}
         <div
           style={{
             display: "flex",
@@ -82,13 +149,19 @@ export default function PrintTickets({
             marginBottom: 20,
           }}
         >
-          <Button variant="ghost" onClick={onClose} style={{ width: "auto" }}>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            disabled={saving}
+            style={{ width: "auto" }}
+          >
             ← Client
           </Button>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             <Button
               variant={onDone && printed ? "outline" : "primary"}
               onClick={handlePrint}
+              disabled={saving}
               style={{ width: "auto", padding: "10px 24px" }}
             >
               🖨️ Print
@@ -96,7 +169,8 @@ export default function PrintTickets({
             {onDone && (
               <Button
                 variant={printed ? "primary" : "outline"}
-                onClick={onDone}
+                onClick={handleDone}
+                disabled={saving}
                 style={{ width: "auto", padding: "10px 24px" }}
               >
                 Back to Queue
@@ -104,6 +178,22 @@ export default function PrintTickets({
             )}
           </div>
         </div>
+        {saveFailed && (
+          <p
+            role="alert"
+            style={{
+              fontFamily: "'Outfit', sans-serif",
+              fontSize: "13px",
+              color: "#b42318",
+              textAlign: "center",
+              margin: "0 0 12px 0",
+            }}
+          >
+            Couldn't mark {submittedIds.length === 1 ? "this item" : "these items"}{" "}
+            Checked-In, so nothing was printed. Check your connection, then press
+            Print again.
+          </p>
+        )}
         <p
           style={{
             fontFamily: "'Outfit', sans-serif",

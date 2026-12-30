@@ -228,8 +228,8 @@ bar until the two merged. All other routes redirect to `/`.
    phone, ZIP, code, item or fixer.
 3. Open a client to review and edit their details and items — including weight in kg when the
    event has `collect_weight` on. Every item needs a category before printing.
-4. **Approve & Print** prints one ticket per item and moves the items to **Checked-In**. The tickets
-   go on the board for fixers. **Reprint Ticket** on an item prints that one again, **Reprint All
+4. **Approve & Print** previews one ticket per item. Pressing **Print** there prints them and moves
+   the items to **Checked-In**. The tickets go on the board for fixers. **Reprint Ticket** on an item prints that one again, **Reprint All
    Tickets** prints every Checked-In one; **Add one more item** adds an item at
    the desk, with no item limit. Leaving a client who still has a **Submitted** item (never approved
    and printed) shows a **Ticket not printed** warning.
