@@ -136,7 +136,7 @@ Two verbs for two people, one result: a fixer **claims** an item for themselves;
 |---|---|
 | **Portal** (`Portal.jsx`, `/admin`) | The one signed-in area for volunteers and admins. Linked from the check-in page as "Volunteer Portal". `/queue` redirects here. |
 | **Sign-in gate** (`SignInGate`) | The card shown at `/admin` to anyone not signed in: volunteer password, or Continue with Google. |
-| **Logout** | Signs out of the portal on this device; the only way to lock a shared front-desk device. |
+| **Logout** | Signs out of the portal on this device only (other devices on the volunteer account stay signed in); the only way to lock a shared front-desk device. |
 | **Queue tab** | The live list of clients for one event, filterable by status and searchable. Drills into the client detail screen. |
 | **Client detail screen** (`CoordinatorVisitorDetail`) | The desk screen for one client: edit details, approve and print, assign, record outcomes, cancel, add items. |
 | **Metrics tab** | Numbers for one or many events. |

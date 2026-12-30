@@ -231,6 +231,10 @@ export async function getAppUser(id) {
   return row;
 }
 
+export async function updateAppUser(id, patch) {
+  await rest(`app_users?id=eq.${id}`, { method: "PATCH", body: patch });
+}
+
 export async function allowlistHas(email) {
   return (await rest(`admin_allowlist?email=eq.${encodeURIComponent(email)}&select=email`)).length > 0;
 }

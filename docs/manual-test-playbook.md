@@ -104,7 +104,7 @@ These need real time to pass or more than one person, so they stay manual.
 
 | # | Action | Expected result |
 | --- | --- | --- |
-| 5.1 | Sign in to `/admin`, leave the tab idle for over an hour, then edit a visitor's zip | It saves ("Saved" shows) without asking for the password again. A silent failure only shows in the console as "Failed to save…": report it |
+| 5.1 | Sign in to `/admin`, leave the tab idle for over an hour, then edit a visitor's zip | It saves ("Saved" shows) without asking for the password again. If the session has ended, the sign-in card appears and says you were signed out; a red "Couldn't save your changes" means the save failed |
 | 5.2 | Two volunteers open the same visitor on two devices and change the last name in turn | The detail view doesn't refresh itself; the last save wins. Both queues show the final name after a moment |
 | 5.3 | Device 1 cancels an item; device 2, not refreshed, records an outcome on it | Note what happens. Volunteer edits have no status check, so the second write likely wins |
 | 5.4 | In the portal, open a visitor's detail, then press the browser Back button | You leave the portal, because tabs aren't separate URLs. Coming back lands on the Queue tab. This is known behaviour |
