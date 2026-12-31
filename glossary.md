@@ -72,8 +72,8 @@ for any of them.
 | **QR code** | The square barcode itself. Unrelated to the IDs and ticket code above: the check-in QR holds the event's check-in link, and a ticket's QR holds its ticket link. |
 | **Ticket page** (`Ticket.jsx`) | The page a ticket's QR opens: `/T/:code`, or `/fix/:id` and `/claim/:id` for older tickets with the full UUID. It shows the claim form or the outcome form depending on the item's status. Client level; no login. |
 | **The board** | The physical board where printed tickets wait for a fixer to take them. "Put this item back on the board" undoes a claim or an assignment. |
-| **Approve & Print** | The desk action that approves a client's pending items and prints their tickets. Prints only the items it just approved. |
-| **Ticket not printed** | The warning shown on leaving the client detail screen (← Queue, a tab, or Logout) while any of the client's items is still Submitted. Offers Approve & Print, or leaving anyway ("Back to Queue without printing"); if an item has no category, "Assign a category" replaces Approve & Print. |
+| **Approve & Print** | The desk action that opens the print preview for a client's Submitted items. They become Checked-In when **Print** is pressed on the preview, not before. Prints only those items. |
+| **Ticket not printed** | The warning shown on leaving the client detail screen (← Queue, a tab, or Logout) while any of the client's items is still Submitted. Offers Approve & Print, or leaving anyway ("Back to Queue without printing"); if an item has no category, "Assign a category" replaces Approve & Print. Also shown on leaving the print preview with "Back to Queue" before pressing Print; there it offers Print. |
 | **Reprint Ticket / Reprint All Tickets** | Printing a ticket again. "Reprint Ticket" on an item's card prints that item's ticket, Checked-In or With Fixer. "Reprint All Tickets", shown when the client has two or more Checked-In items, prints every Checked-In ticket. Neither changes the item's status. |
 | **Add one more item** | The desk adding an item for a client after check-in (`add_extra_work_order`). Not limited by max items. |
 | **Text flag** | The filled speech-bubble glyph beside `#priority` on a ticket, meaning this client will get a text when the item goes to a fixer. |
@@ -87,7 +87,7 @@ label is display-only and can change without a migration.
 | Label | Key | Meaning |
 |---|---|---|
 | **Submitted** | `pending` | Submitted by the client on their phone; ticket not printed yet. |
-| **Checked-In** | `pending_assignment` | Approved and printed; on the board waiting for a fixer. `printed_at` is stamped. |
+| **Checked-In** | `pending_assignment` | Approved and printed; on the board waiting for a fixer. Set, with `printed_at`, when Print is pressed on the print preview. |
 | **With Fixer** | `assigned` | A fixer has it, whether they claimed it or the desk assigned it. Written only by the `claim-and-notify` Edge Function. `assigned_at` is stamped. |
 | **Completed** | `completed` | An outcome was recorded. `completed_at` is stamped. |
 | **Cancelled** | `canceled` | Taken out of the process before an outcome, with a cancel reason. `outcome` stays empty. **Spelling:** "cancelled" in everything people read (screen text, docs, PR descriptions); `canceled` only for the stored status value and code names (`isCanceled`). "Cancellation" has a double L either way. |

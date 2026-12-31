@@ -220,6 +220,14 @@ test("item edits and weights save; a cleared weight stores nothing", async ({ pa
 
 // ── Approve & Print ──
 
+// Presses Print on the preview and waits for the (stubbed) print dialog, which
+// opens only once the items are saved as Checked-In.
+async function pressPrint(page) {
+  const before = await page.evaluate(() => window.__printCalls);
+  await page.getByRole("button", { name: "🖨️ Print" }).click();
+  await expect.poll(() => page.evaluate(() => window.__printCalls)).toBe(before + 1);
+}
+
 test("approve & print needs every category, then prints and marks items Checked-In", async ({ page, event, asVolunteer }) => {
   const v = await checkIn(event.id, {
     firstName: "E2E Print",
@@ -248,8 +256,12 @@ test("approve & print needs every category, then prints and marks items Checked-
   // module, with no margin.
   await expect(page.locator(".print-ticket svg").first()).toHaveAttribute("viewBox", "0 0 29 29");
 
-  await page.getByRole("button", { name: /Print/ }).click();
-  await expect.poll(() => page.evaluate(() => window.__printCalls)).toBe(1);
+  // Opening the preview isn't printing: the items stay Submitted until Print.
+  for (const o of v.orders) {
+    expect(await getWorkOrder(o.id)).toMatchObject({ status: "pending", printed_at: null });
+  }
+
+  await pressPrint(page);
 
   for (const o of v.orders) {
     const row = await getWorkOrder(o.id);
@@ -322,6 +334,7 @@ test("leaving an unprinted item warns; Approve & Print there prints it, and then
   await back.click();
   await page.getByRole("button", { name: "Approve & Print", exact: true }).click();
   await expect(page.locator(".print-ticket")).toHaveCount(1);
+  await pressPrint(page);
   expect(await getWorkOrder(v.orders[0].id)).toMatchObject({
     status: "pending_assignment", category: "Electronics",
   });
@@ -366,6 +379,74 @@ test("the tab bar and Logout warn about an unprinted item too", async ({ page, e
   await expect(notPrinted(page)).toBeVisible();
   await page.getByRole("button", { name: "Log out without printing" }).click();
   await expect(page.getByLabel("Volunteer password")).toBeVisible();
+});
+
+// Issue #47: opening the preview used to mark the item Checked-In.
+async function openPreview(page, asVolunteer, event, firstName) {
+  const v = await checkIn(event.id, { firstName });
+  await openVisitor(page, asVolunteer, event.id, `${firstName} Tester`);
+  await page.getByLabel("Category").selectOption("Electronics");
+  await page.getByRole("button", { name: "Approve & Print Ticket" }).click();
+  await expect(page.locator(".print-ticket")).toHaveCount(1);
+  return v.orders[0].id;
+}
+
+test("leaving the print preview without pressing Print warns and leaves the item Submitted", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E Preview");
+
+  // ← Client doesn't warn; the client screen does when it is left.
+  await page.getByRole("button", { name: "← Client" }).click();
+  await page.getByRole("button", { name: "← Queue" }).click();
+  await expect(notPrinted(page)).toBeVisible();
+  await page.getByRole("button", { name: "Approve & Print", exact: true }).click();
+  await expect(page.locator(".print-ticket")).toHaveCount(1);
+
+  const done = page.getByRole("button", { name: "Back to Queue", exact: true });
+  await done.click();
+  await expect(notPrinted(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(notPrinted(page)).toHaveCount(0);
+  await expect(page.locator(".print-ticket")).toHaveCount(1);
+
+  await done.click();
+  await page.getByRole("button", { name: "Back to Queue without printing" }).click();
+  await expect(chip(page, "Submitted")).toHaveText("Submitted (1)");
+  expect(await getWorkOrder(id)).toMatchObject({ status: "pending", printed_at: null });
+  expect(await page.evaluate(() => window.__printCalls)).toBe(0);
+});
+
+test("Print in the preview's warning prints, and then leaving doesn't warn", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E Remind");
+  const done = page.getByRole("button", { name: "Back to Queue", exact: true });
+  await done.click();
+  await page.getByRole("button", { name: "Print", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__printCalls)).toBe(1);
+  expect((await getWorkOrder(id)).status).toBe("pending_assignment");
+  await done.click();
+  await expect(chip(page, "Checked-In")).toHaveText("Checked-In (1)");
+});
+
+test("if marking the item Checked-In fails, nothing prints and Print can be pressed again", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E Offline");
+  await page.route("**/rest/v1/work_orders*", (route) =>
+    route.request().method() === "PATCH" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: "🖨️ Print" }).click();
+  await expect(page.getByRole("alert")).toContainText("nothing was printed");
+  expect(await page.evaluate(() => window.__printCalls)).toBe(0);
+  expect((await getWorkOrder(id)).status).toBe("pending");
+
+  await page.unroute("**/rest/v1/work_orders*");
+  await pressPrint(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await getWorkOrder(id)).status).toBe("pending_assignment");
+});
+
+test("an item canceled elsewhere while its preview is open stays canceled", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E Raced");
+  await updateWorkOrder(id, { status: "canceled", cancel_reason: "client_left" });
+  await pressPrint(page);
+  expect(await getWorkOrder(id)).toMatchObject({ status: "canceled", printed_at: null });
 });
 
 // ── Items added at the desk ──
@@ -416,6 +497,7 @@ test("at the limit, the desk adds items over it and they print with the others",
   await page.getByLabel("Category").nth(1).selectOption("Electronics");
   await page.getByRole("button", { name: "Approve & Print All Tickets" }).click();
   await expect(page.locator(".print-ticket")).toHaveCount(4);
+  await pressPrint(page);
 
   const rows = await checkInRows(event.id, v.baseCode);
   expect(rows.map((r) => [r.code, r.priority, r.status])).toEqual([
@@ -467,6 +549,7 @@ test("after printing, an extra item can still be added and prints on its own", a
   await page.getByLabel("Category").nth(1).selectOption("Electronics");
   await page.getByRole("button", { name: "Approve & Print All Tickets" }).click();
   await expect(page.locator(".print-ticket")).toHaveCount(2);
+  await pressPrint(page);
 
   // Back from the print preview to the client: the option is still there.
   await page.getByRole("button", { name: "← Client" }).click();
@@ -479,6 +562,7 @@ test("after printing, an extra item can still be added and prints on its own", a
   await page.getByRole("button", { name: "Approve & Print Ticket" }).click();
   await expect(page.locator(".print-ticket")).toHaveCount(1);
   await expect(page.locator(".print-ticket").getByText("E2E Toaster")).toBeVisible();
+  await pressPrint(page);
 
   // Reprint still gives every Checked-In ticket.
   await page.getByRole("button", { name: "← Client" }).click();

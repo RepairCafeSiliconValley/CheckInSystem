@@ -341,6 +341,21 @@ export async function updateWorkOrder(id, updates) {
   if (error) throw error;
 }
 
+// Moves Submitted items to Checked-In as their tickets are sent to the printer.
+// Only items still Submitted change, so one canceled on another device while
+// the preview was open stays canceled.
+export async function markTicketsPrinted(ids) {
+  const { error } = await supabase
+    .from("work_orders")
+    .update({
+      status: "pending_assignment",
+      printed_at: new Date().toISOString(),
+    })
+    .in("id", ids)
+    .eq("status", "pending");
+  if (error) throw error;
+}
+
 // ─── Stats ───
 
 // Raw rows for the metrics tab, aggregated client-side by src/lib/metrics.js.

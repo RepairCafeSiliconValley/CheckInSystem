@@ -23,6 +23,7 @@ import {
   signOut,
   fetchEvents,
   fetchVisitorDetail,
+  markTicketsPrinted,
 } from "../lib/store";
 import { submittedStamp } from "../lib/metrics";
 import { isTextablePhone } from "../lib/textMessage";
@@ -198,7 +199,7 @@ export default function Portal() {
   };
 
   // `onlyIds` prints exactly those work orders, whatever their status: Approve &
-  // Print passes the items it just approved, so an item added after the first
+  // Print passes the client's Submitted items, so an item added after the first
   // print doesn't re-print tickets already pinned to the board, and a card's
   // Reprint Ticket passes its own item, which may be With Fixer. Reprint All
   // Tickets passes nothing and gets every Checked-In ticket: not the Submitted
@@ -268,6 +269,7 @@ export default function Portal() {
             isVolunteer={printData.isVolunteer}
             canTextClient={printData.canTextClient}
             submittedAt={printData.submittedAt}
+            onMarkPrinted={markTicketsPrinted}
             onClose={() => {
               setPrintingVisitorId(null);
               setPrintData(null);
