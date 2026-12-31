@@ -351,7 +351,35 @@ export async function updateWorkOrder(id, updates) {
 // Moves Submitted items to Checked-In as their tickets are sent to the printer.
 // Only items still Submitted change, so one canceled on another device while
 // the preview was open stays canceled.
+//
+// Gives up after MARK_PRINTED_SECONDS, because a request on bad Wi-Fi can hang
+// for minutes and the preview waits for this one. Aborting it keeps a request
+// that hasn't left yet from marking the items later, after the desk was told
+// nothing was printed.
+const MARK_PRINTED_SECONDS = 10;
+
 export async function markTicketsPrinted(ids) {
+  const controller = new AbortController();
+  let done = false;
+  // Counted in one-second steps: the browser pauses the page while its print
+  // dialog is open, and a single timer would fire as the dialog closes, before
+  // a reply that had already arrived.
+  const timeout = async () => {
+    for (let i = 0; i < MARK_PRINTED_SECONDS && !done; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (done) return;
+    controller.abort();
+    throw new Error("Timed out marking tickets printed.");
+  };
+  try {
+    await Promise.race([writeTicketsPrinted(ids, controller.signal), timeout()]);
+  } finally {
+    done = true;
+  }
+}
+
+async function writeTicketsPrinted(ids, signal) {
   const { error, count } = await supabase
     .from("work_orders")
     .update(
@@ -362,7 +390,8 @@ export async function markTicketsPrinted(ids) {
       { count: "exact" },
     )
     .in("id", ids)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .abortSignal(signal);
   if (error) throw error;
   if (count !== 0) return;
   // Nothing changed. That's fine if the items moved on elsewhere, but not if
@@ -370,7 +399,8 @@ export async function markTicketsPrinted(ids) {
   const visible = await supabase
     .from("work_orders")
     .select("id", { count: "exact", head: true })
-    .in("id", ids);
+    .in("id", ids)
+    .abortSignal(signal);
   if (visible.error) throw visible.error;
   if (visible.count === 0) throw noRowsError("work_orders");
 }

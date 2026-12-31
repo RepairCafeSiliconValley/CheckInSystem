@@ -218,6 +218,55 @@ test("item edits and weights save; a cleared weight stores nothing", async ({ pa
   await expect.poll(async () => (await getWorkOrder(v.orders[1].id)).weight_kg).toBe(null);
 });
 
+test("a weight that can't be saved is named, keeps nothing else from saving, and blocks printing", async ({ page, asVolunteer }) => {
+  const event = await createEvent({ collect_weight: true });
+  const v = await checkIn(event.id, {
+    firstName: "E2E Heavy",
+    items: [{ name: "E2E Lamp", description: "x" }, { name: "E2E Fan", description: "y" }],
+  });
+  await openVisitor(page, asVolunteer, event.id, "E2E Heavy Tester");
+  const alert = page.getByRole("alert");
+  const weight = page.getByLabel("Weight (kg)").first();
+
+  await weight.fill("12000");
+  await weight.blur();
+  await expect(alert).toHaveText("Couldn't save the weight of E2E Lamp. Weight must be between 0 and 9999.99 kg.");
+
+  await page.getByLabel("Category").first().selectOption("Electronics");
+  await page.getByLabel("Category").nth(1).selectOption("Mechanical");
+  await expect.poll(async () => (await getWorkOrder(v.orders[0].id)).category).toBe("Electronics");
+  await expect.poll(async () => (await getWorkOrder(v.orders[1].id)).category).toBe("Mechanical");
+
+  const approve = page.getByRole("button", { name: "Approve & Print All Tickets" });
+  await approve.click();
+  await expect(alert).toContainText("Couldn't save the weight of E2E Lamp, so nothing was printed.");
+  await expect(alert).not.toContainText("connection");
+  await expect(page.locator(".print-ticket")).toHaveCount(0);
+  expect((await getWorkOrder(v.orders[0].id)).weight_kg).toBe(null);
+
+  await weight.fill("12");
+  await approve.click();
+  await expect(page.locator(".print-ticket")).toHaveCount(2);
+  expect((await getWorkOrder(v.orders[0].id)).weight_kg).toBe(12);
+});
+
+test("the Add Item form refuses a weight that can't be saved", async ({ page, asVolunteer }) => {
+  const event = await createEvent({ collect_weight: true });
+  await checkIn(event.id, { firstName: "E2E HeavyExtra" });
+  await openVisitor(page, asVolunteer, event.id, "E2E HeavyExtra Tester");
+  await page.getByRole("button", { name: "Add one more item", exact: true }).click();
+  await page.getByLabel("Item Name").last().fill("E2E Anvil");
+  await page.getByLabel("Category").last().selectOption("Mechanical");
+  await page.getByLabel("Issue").last().fill("Dented");
+  await page.getByLabel("Weight (kg)").last().fill("12000");
+  await page.getByRole("button", { name: "Save item" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Weight must be between 0 and 9999.99 kg.");
+  await page.getByLabel("Weight (kg)").last().fill("120");
+  await page.getByRole("button", { name: "Save item" }).click();
+
+  await expect(page.getByLabel("Item Name")).toHaveCount(2);
+});
+
 // ── Approve & Print ──
 
 // Presses Print on the preview and waits for the (stubbed) print dialog, which
@@ -439,6 +488,93 @@ test("if marking the item Checked-In fails, nothing prints and Print can be pres
   await page.unroute("**/rest/v1/work_orders*");
   await pressPrint(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await getWorkOrder(id)).status).toBe("pending_assignment");
+});
+
+// Ctrl+P and the browser's print menu skip the Print button. page.pdf() prints
+// the same way, so the browser sends its real beforeprint event.
+const browserPrint = (page) => page.pdf();
+
+// Counts the page's writes to work_orders from here on.
+function countItemWrites(page) {
+  const writes = { count: 0 };
+  page.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().includes("/rest/v1/work_orders")) writes.count += 1;
+  });
+  return writes;
+}
+
+test("printing the preview with the browser's own print marks the item Checked-In, once", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E CtrlP");
+  const writes = countItemWrites(page);
+  await browserPrint(page);
+  await expect.poll(async () => (await getWorkOrder(id)).status).toBe("pending_assignment");
+  const { printed_at } = await getWorkOrder(id);
+  expect(printed_at).not.toBeNull();
+
+  // Printing again, either way, saves nothing more.
+  await pressPrint(page);
+  await browserPrint(page);
+  expect(writes.count).toBe(1);
+  expect((await getWorkOrder(id)).printed_at).toBe(printed_at);
+
+  await page.getByRole("button", { name: "Back to Queue", exact: true }).click();
+  await expect(chip(page, "Checked-In")).toHaveText("Checked-In (1)");
+});
+
+test("if the browser's own print can't mark the item Checked-In, the preview says so", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E CtrlPFail");
+  await page.route("**/rest/v1/work_orders*", (route) =>
+    route.request().method() === "PATCH" ? route.abort() : route.continue(),
+  );
+  await browserPrint(page);
+  await expect(page.getByRole("alert")).toContainText("fixers can't claim it yet");
+  expect((await getWorkOrder(id)).status).toBe("pending");
+
+  await page.unroute("**/rest/v1/work_orders*");
+  await pressPrint(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await getWorkOrder(id)).status).toBe("pending_assignment");
+});
+
+test("the browser's own print while Print is still saving doesn't open a second dialog", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E Impatient");
+  const writes = countItemWrites(page);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route("**/rest/v1/work_orders*", async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    await route.continue();
+  });
+  const print = page.getByRole("button", { name: "🖨️ Print" });
+  await print.click();
+  await expect(print).toBeDisabled();
+  await browserPrint(page);
+  release();
+  await expect(print).toBeEnabled();
+  await page.waitForTimeout(200); // longer than the delay before the dialog
+  expect(await page.evaluate(() => window.__printCalls)).toBe(0);
+  expect(writes.count).toBe(1);
+  expect((await getWorkOrder(id)).status).toBe("pending_assignment");
+});
+
+test("if marking the item Checked-In gets no reply, Print gives up and can be pressed again", async ({ page, event, asVolunteer }) => {
+  const id = await openPreview(page, asVolunteer, event, "E2E Stalled");
+  await page.route("**/rest/v1/work_orders*", (route) =>
+    route.request().method() === "PATCH" ? undefined : route.continue(),
+  );
+  const print = page.getByRole("button", { name: "🖨️ Print" });
+  await print.click();
+  await expect(print).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText("nothing was printed", { timeout: 15_000 });
+  for (const name of ["🖨️ Print", "← Client", "Back to Queue"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+  }
+  expect(await page.evaluate(() => window.__printCalls)).toBe(0);
+  expect((await getWorkOrder(id)).status).toBe("pending");
+
+  await page.unroute("**/rest/v1/work_orders*");
+  await pressPrint(page);
   expect((await getWorkOrder(id)).status).toBe("pending_assignment");
 });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Button from "./Button";
 import Modal from "./Modal";
@@ -45,8 +45,9 @@ export default function PrintTickets({
   // caller that hasn't been updated makes no promise it can't keep.
   canTextClient = false,
   submittedAt,
-  // Saves the given item ids as Checked-In. Called when Print is pressed, with
-  // the Submitted items only, so a reprint never changes a status.
+  // Saves the given item ids as Checked-In. Called when Print is pressed, or
+  // the browser's own print is used, with the Submitted items only, so a
+  // reprint never changes a status. Must settle: the buttons wait for it.
   onMarkPrinted,
   onClose,
   // Optional: straight back to the queue, skipping the visitor detail. The
@@ -65,7 +66,9 @@ export default function PrintTickets({
   // cancelled, and a jammed ticket needs the preview to print again.
   const [printed, setPrinted] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  // Set when the items couldn't be marked Checked-In: "nothing-printed" after
+  // the Print button, "browser-print" after the browser's own print.
+  const [saveFailed, setSaveFailed] = useState(null);
   // Whether the "Ticket not printed" warning is up.
   const [leaving, setLeaving] = useState(false);
 
@@ -76,27 +79,57 @@ export default function PrintTickets({
     .map((wo) => wo.id);
   const unprintedCount = printed ? 0 : submittedIds.length;
 
-  // Saves before printing, so a ticket never reaches the board while its item
-  // still says Submitted. If the save fails nothing prints and Print can be
-  // pressed again.
-  const handlePrint = async () => {
+  // Read by the beforeprint handler, which can run before React re-renders.
+  const savingRef = useRef(false);
+  const markedRef = useRef(false);
+  const browserPrintRef = useRef(false);
+
+  // Marks the Submitted items Checked-In, unless that is already done. Returns
+  // whether they are. browserPrint: the browser is already printing.
+  const markPrinted = async (browserPrint) => {
     setLeaving(false);
-    setSaveFailed(false);
-    if (unprintedCount > 0) {
+    setSaveFailed(null);
+    browserPrintRef.current = browserPrint;
+    if (submittedIds.length > 0 && !markedRef.current) {
+      savingRef.current = true;
       setSaving(true);
       try {
         await onMarkPrinted(submittedIds);
       } catch (err) {
         console.error("Failed to mark tickets printed:", err);
-        setSaveFailed(true);
-        return;
+        setSaveFailed(browserPrintRef.current ? "browser-print" : "nothing-printed");
+        return false;
       } finally {
+        savingRef.current = false;
         setSaving(false);
       }
     }
+    markedRef.current = true;
     setPrinted(true);
-    setTimeout(() => window.print(), 50);
+    return true;
   };
+
+  // Saves before printing, so a ticket never reaches the board while its item
+  // still says Submitted. If the save fails nothing prints and Print can be
+  // pressed again. No second dialog if the browser's own print was used while
+  // the save was running.
+  const handlePrint = async () => {
+    if ((await markPrinted(false)) && !browserPrintRef.current) {
+      setTimeout(() => window.print(), 50);
+    }
+  };
+
+  // Ctrl+P or the browser's menu prints these tickets without the Print button.
+  // It can't be held back until the save is done, so the items are marked while
+  // it prints. Also fires for the button's own print, when they already are.
+  useEffect(() => {
+    const onBeforePrint = () => {
+      if (savingRef.current) browserPrintRef.current = true;
+      else if (!markedRef.current) markPrinted(true);
+    };
+    window.addEventListener("beforeprint", onBeforePrint);
+    return () => window.removeEventListener("beforeprint", onBeforePrint);
+  });
 
   // ← Client needs no warning: the client screen still shows the items as
   // Submitted, and warns when it is left.
@@ -190,8 +223,11 @@ export default function PrintTickets({
             }}
           >
             Couldn't mark {submittedIds.length === 1 ? "this item" : "these items"}{" "}
-            Checked-In, so nothing was printed. Check your connection, then press
-            Print again.
+            Checked-In, so{" "}
+            {saveFailed === "browser-print"
+              ? `fixers can't claim ${submittedIds.length === 1 ? "it" : "them"} yet`
+              : "nothing was printed"}
+            . Check your connection, then press Print again.
           </p>
         )}
         <p

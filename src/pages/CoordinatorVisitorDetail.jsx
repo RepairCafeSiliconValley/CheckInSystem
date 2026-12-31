@@ -16,6 +16,7 @@ import AssignFixer from "../components/AssignFixer";
 import ClaimResultBanner from "../components/ClaimResultBanner";
 import { CATEGORIES, CANCEL_REASONS } from "../lib/constants";
 import { isTextablePhone } from "../lib/textMessage";
+import { WEIGHT_RANGE_MESSAGE, isValidWeight, parseWeight } from "../lib/weight";
 import {
   fetchVisitorDetail,
   updateAttendee,
@@ -26,12 +27,18 @@ import {
   fetchWorkOrderClaim,
 } from "../lib/store";
 
-// Blank weight means "not weighed" — store NULL rather than 0. Anything
-// unparseable also becomes NULL so NaN can never reach the numeric column.
-function parseWeight(v) {
-  if (v === "" || v == null) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
+// A weight the database would refuse. Kept apart from other failed saves so the
+// desk is told to fix the weight, not to check the connection.
+class WeightError extends Error {
+  constructor(itemName) {
+    super();
+    this.itemName = itemName || "an item";
+    this.message = this.describe();
+  }
+
+  describe(outcome = "") {
+    return `Couldn't save the weight of ${this.itemName}${outcome}. ${WEIGHT_RANGE_MESSAGE}`;
+  }
 }
 
 // An item's editable fields as they would be written to work_orders.
@@ -270,7 +277,10 @@ export default function CoordinatorVisitorDetail({
     console.error("Failed to save:", err);
     setSaved(false);
     setSaveError({
-      message: `Couldn't save your changes${outcome}. Check your connection and try again.`,
+      message:
+        err instanceof WeightError
+          ? err.describe(outcome)
+          : `Couldn't save your changes${outcome}. Check your connection and try again.`,
       canLeave,
     });
   };
@@ -298,7 +308,8 @@ export default function CoordinatorVisitorDetail({
   };
 
   // Writes only the fields of one item edited here since they were loaded or
-  // last saved (see itemSavedRef). Returns whether anything was written.
+  // last saved (see itemSavedRef). Returns whether anything was written. An
+  // invalid weight is left out and reported after the other fields are saved.
   const saveItemChanges = async (woId) => {
     const e = itemEditsRef.current[woId];
     if (!e) return false;
@@ -308,10 +319,15 @@ export default function CoordinatorVisitorDetail({
     for (const [field, value] of Object.entries(next)) {
       if (value !== saved[field]) changes[field] = value;
     }
-    if (Object.keys(changes).length === 0) return false;
-    await updateWorkOrder(woId, changes);
-    itemSavedRef.current[woId] = { ...saved, ...changes };
-    return true;
+    const badWeight = "weight_kg" in changes && !isValidWeight(changes.weight_kg);
+    if (badWeight) delete changes.weight_kg;
+    const changed = Object.keys(changes).length > 0;
+    if (changed) {
+      await updateWorkOrder(woId, changes);
+      itemSavedRef.current[woId] = { ...saved, ...changes };
+    }
+    if (badWeight) throw new WeightError(next.item_name);
+    return changed;
   };
 
   // Save only a single work order (on blur or category change)
@@ -328,12 +344,19 @@ export default function CoordinatorVisitorDetail({
 
   // Save everything — used before printing, assigning, adding an item and going
   // back. Rejects if anything wasn't saved, so the caller must not carry on as
-  // if it was.
+  // if it was. An invalid weight doesn't keep the other items from saving.
   const saveAll = async () => {
     await writeAttendee();
+    let weightError = null;
     for (const wo of ordersRef.current) {
-      await saveItemChanges(wo.id);
+      try {
+        await saveItemChanges(wo.id);
+      } catch (err) {
+        if (!(err instanceof WeightError)) throw err;
+        weightError ??= err;
+      }
     }
+    if (weightError) throw weightError;
     setSaveError(null);
   };
 
@@ -501,7 +524,10 @@ export default function CoordinatorVisitorDetail({
       console.error("Failed to assign item:", err);
       setAssignError({
         id: woId,
-        message: "Couldn't assign it. Please refresh and try again.",
+        message:
+          err instanceof WeightError
+            ? err.message
+            : "Couldn't assign it. Please refresh and try again.",
       });
     }
   };

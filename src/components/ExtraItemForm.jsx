@@ -5,6 +5,7 @@ import Select from "./Select";
 import TextArea from "./TextArea";
 import Button from "./Button";
 import { CATEGORIES } from "../lib/constants";
+import { WEIGHT_RANGE_MESSAGE, isValidWeight, parseWeight } from "../lib/weight";
 
 // The desk's form for adding an item to a visitor's check-in (one per
 // submit). Nothing is written until every required field is filled and "Save
@@ -33,15 +34,19 @@ export default function ExtraItemForm({ collectWeight, onAdd, onCancel }) {
 
   const submit = async () => {
     if (!ready || busy) return;
+    const weightKg = parseWeight(weight);
+    if (!isValidWeight(weightKg)) {
+      setError(WEIGHT_RANGE_MESSAGE);
+      return;
+    }
     setBusy(true);
     setError(null);
-    const n = weight === "" ? null : Number(weight);
     try {
       await onAdd({
         itemName,
         category,
         description,
-        weightKg: Number.isFinite(n) ? n : null,
+        weightKg,
       });
     } catch (err) {
       console.error("Failed to add extra item:", err);
