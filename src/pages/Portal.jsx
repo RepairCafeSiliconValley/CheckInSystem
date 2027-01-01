@@ -21,6 +21,7 @@ import {
   getAuthRedirectError,
   clearAuthRedirectParams,
   signOut,
+  subscribeToSessionEnd,
   fetchEvents,
   fetchVisitorDetail,
   markTicketsPrinted,
@@ -148,6 +149,21 @@ export default function Portal() {
       });
   }, []);
 
+  // A session can end without Logout being pressed here (Supabase Auth refuses
+  // to refresh it, or another tab logs out). Go to the sign-in gate at once,
+  // rather than leave a portal on screen whose saves go nowhere. The open client
+  // is kept, so signing in again returns to them.
+  const loggingOutRef = useRef(false);
+  useEffect(() => {
+    if (!authed) return;
+    return subscribeToSessionEnd(() => {
+      if (loggingOutRef.current) return;
+      setPrintingVisitorId(null);
+      setPrintData(null);
+      setAccess({ level: "session-ended" });
+    });
+  }, [authed]);
+
   // Default to today's event, else the most recent, unless one was already
   // chosen (e.g. by the ?event= link). Until an event is chosen the queue
   // can't load, so a failed fetch or an empty events table must show a
@@ -191,7 +207,12 @@ export default function Portal() {
   };
 
   const handleLogout = async () => {
-    await signOut();
+    loggingOutRef.current = true;
+    try {
+      await signOut();
+    } finally {
+      loggingOutRef.current = false;
+    }
     setAccess({ level: "signed-out" });
     setSelectedVisitorId(null);
     setPrintingVisitorId(null);
@@ -204,39 +225,36 @@ export default function Portal() {
   // Reprint Ticket passes its own item, which may be With Fixer. Reprint All
   // Tickets passes nothing and gets every Checked-In ticket: not the Submitted
   // items (never approved), nor the ones a fixer already took off the board.
+  // Rejects if the tickets can't be loaded; the client screen shows the error.
   const handlePrint = async (attId, onlyIds = null) => {
-    try {
-      const { attendee, orders, event } = await fetchVisitorDetail(attId);
-      const printableOrders = orders.filter((w) =>
-        onlyIds ? onlyIds.includes(w.id) : w.status === "pending_assignment",
-      );
-      const abbreviated = attendee.last_name
-        ? `${attendee.first_name} ${attendee.last_name.charAt(0).toUpperCase()}.`
-        : attendee.first_name;
-      setPrintData({
-        orders: printableOrders,
-        attendeeName: abbreviated,
-        isVolunteer: attendee.is_volunteer,
-        // Resolved from the whole visit, not per item, so every ticket carries
-        // the same time the queue card shows.
-        submittedAt: submittedStamp(attendee, orders),
-        // Whether the ticket's text pill promises a text. Same three gates the
-        // Edge Function applies at claim time, in the same order. Drawn from the
-        // visitor's own event rather than the selected tab, so a reprint for
-        // someone from another event still gets it right.
-        //
-        // This is a snapshot: the ticket is printed at check-in but the text is
-        // sent at claim time, so editing the phone or flipping the event setting
-        // in between leaves the printed pill stale.
-        canTextClient:
-          Boolean(event?.collect_phone) &&
-          Boolean(attendee.text_message_opt_in) &&
-          isTextablePhone(attendee.phone),
-      });
-      setPrintingVisitorId(attId);
-    } catch (err) {
-      console.error("Failed to load print data:", err);
-    }
+    const { attendee, orders, event } = await fetchVisitorDetail(attId);
+    const printableOrders = orders.filter((w) =>
+      onlyIds ? onlyIds.includes(w.id) : w.status === "pending_assignment",
+    );
+    const abbreviated = attendee.last_name
+      ? `${attendee.first_name} ${attendee.last_name.charAt(0).toUpperCase()}.`
+      : attendee.first_name;
+    setPrintData({
+      orders: printableOrders,
+      attendeeName: abbreviated,
+      isVolunteer: attendee.is_volunteer,
+      // Resolved from the whole visit, not per item, so every ticket carries
+      // the same time the queue card shows.
+      submittedAt: submittedStamp(attendee, orders),
+      // Whether the ticket's text pill promises a text. Same three gates the
+      // Edge Function applies at claim time, in the same order. Drawn from the
+      // visitor's own event rather than the selected tab, so a reprint for
+      // someone from another event still gets it right.
+      //
+      // This is a snapshot: the ticket is printed at check-in but the text is
+      // sent at claim time, so editing the phone or flipping the event setting
+      // in between leaves the printed pill stale.
+      canTextClient:
+        Boolean(event?.collect_phone) &&
+        Boolean(attendee.text_message_opt_in) &&
+        isTextablePhone(attendee.phone),
+    });
+    setPrintingVisitorId(attId);
   };
 
   if (!access) return <PortalLoading />;

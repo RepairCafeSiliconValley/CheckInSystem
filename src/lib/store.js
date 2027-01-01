@@ -102,8 +102,7 @@ export async function createEvent({
 // Generic event writer — takes a column patch so new per-event settings don't
 // each need their own function.
 export async function updateEvent(id, patch) {
-  const { error } = await supabase.from("events").update(patch).eq("id", id);
-  if (error) throw error;
+  await updateRow("events", id, patch);
 }
 
 export async function toggleEventOpen(id, isOpen) {
@@ -325,35 +324,85 @@ export async function addExtraWorkOrder(attendeeId, { itemName, category, descri
 
 // ─── Updates ───
 
-export async function updateAttendee(id, updates) {
-  const { error } = await supabase
-    .from("attendees")
-    .update(updates)
+// RLS doesn't reject an update the session isn't allowed to make: it matches no
+// rows and reports success. That is what a lost session looks like (the client
+// falls back to the anon key), so an update that changed nothing is an error.
+function noRowsError(table) {
+  return new Error(`Nothing was saved: no ${table} row was updated.`);
+}
+
+async function updateRow(table, id, updates) {
+  const { error, count } = await supabase
+    .from(table)
+    .update(updates, { count: "exact" })
     .eq("id", id);
   if (error) throw error;
+  if (count === 0) throw noRowsError(table);
+}
+
+export async function updateAttendee(id, updates) {
+  await updateRow("attendees", id, updates);
 }
 
 export async function updateWorkOrder(id, updates) {
-  const { error } = await supabase
-    .from("work_orders")
-    .update(updates)
-    .eq("id", id);
-  if (error) throw error;
+  await updateRow("work_orders", id, updates);
 }
 
 // Moves Submitted items to Checked-In as their tickets are sent to the printer.
 // Only items still Submitted change, so one canceled on another device while
 // the preview was open stays canceled.
+//
+// Gives up after MARK_PRINTED_SECONDS, because a request on bad Wi-Fi can hang
+// for minutes and the preview waits for this one. Aborting it keeps a request
+// that hasn't left yet from marking the items later, after the desk was told
+// nothing was printed.
+const MARK_PRINTED_SECONDS = 10;
+
 export async function markTicketsPrinted(ids) {
-  const { error } = await supabase
+  const controller = new AbortController();
+  let done = false;
+  // Counted in one-second steps: the browser pauses the page while its print
+  // dialog is open, and a single timer would fire as the dialog closes, before
+  // a reply that had already arrived.
+  const timeout = async () => {
+    for (let i = 0; i < MARK_PRINTED_SECONDS && !done; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (done) return;
+    controller.abort();
+    throw new Error("Timed out marking tickets printed.");
+  };
+  try {
+    await Promise.race([writeTicketsPrinted(ids, controller.signal), timeout()]);
+  } finally {
+    done = true;
+  }
+}
+
+async function writeTicketsPrinted(ids, signal) {
+  const { error, count } = await supabase
     .from("work_orders")
-    .update({
-      status: "pending_assignment",
-      printed_at: new Date().toISOString(),
-    })
+    .update(
+      {
+        status: "pending_assignment",
+        printed_at: new Date().toISOString(),
+      },
+      { count: "exact" },
+    )
     .in("id", ids)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .abortSignal(signal);
   if (error) throw error;
+  if (count !== 0) return;
+  // Nothing changed. That's fine if the items moved on elsewhere, but not if
+  // this session can no longer see them (see updateRow).
+  const visible = await supabase
+    .from("work_orders")
+    .select("id", { count: "exact", head: true })
+    .in("id", ids)
+    .abortSignal(signal);
+  if (visible.error) throw visible.error;
+  if (visible.count === 0) throw noRowsError("work_orders");
 }
 
 // ─── Stats ───
@@ -633,8 +682,22 @@ export async function getAccess() {
   return { level: data.disabled ? "disabled" : "admin", id, email, name: data.name };
 }
 
+// Ends this device's session only. Supabase's default scope is "global", which
+// would end every session of the shared volunteer account, so one laptop logging
+// out would sign out all the others at their next token refresh.
 export async function signOut() {
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
+}
+
+// Calls onEnd when the session ends: signOut() here or in another tab, or
+// Supabase Auth refusing to refresh it. Without this the app would carry on with
+// the anon key. Returns an unsubscribe function. onEnd runs inside the client's
+// auth lock, so it must not call Supabase.
+export function subscribeToSessionEnd(onEnd) {
+  const { data } = supabase.auth.onAuthStateChange((authEvent) => {
+    if (authEvent === "SIGNED_OUT") onEnd();
+  });
+  return () => data.subscription.unsubscribe();
 }
 
 // ─── Admin users (admins only; RLS enforces it) ───
@@ -676,11 +739,7 @@ export async function fetchAppUsers() {
 // Only `name` is directly editable; disabling and deleting go through RPCs
 // that refuse to act on yourself.
 export async function updateAppUserName(id, name) {
-  const { error } = await supabase
-    .from("app_users")
-    .update({ name })
-    .eq("id", id);
-  if (error) throw error;
+  await updateRow("app_users", id, { name });
 }
 
 export async function setUserDisabled(id, value) {

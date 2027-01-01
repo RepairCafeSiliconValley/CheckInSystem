@@ -16,6 +16,8 @@ function messageFor(access) {
       return `Your admin account (${access.email}) has been disabled. Ask another admin to re-enable it.`;
     case "none":
       return `${access.email} isn't an admin account. Enter the volunteer password, or ask an admin to add your email to the allowlist.`;
+    case "session-ended":
+      return "You were signed out on this device. Sign in again, then check that your last change was saved.";
     default:
       return "Volunteers use the shared password. Admins sign in with the Google account an admin approved.";
   }
@@ -31,7 +33,7 @@ export default function SignInGate({ access, error, onUnlock, onSignOut }) {
   const [checking, setChecking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(null);
-  const signedIn = access.level !== "signed-out";
+  const signedIn = access.level === "disabled" || access.level === "none";
 
   const attempt = async () => {
     setChecking(true);

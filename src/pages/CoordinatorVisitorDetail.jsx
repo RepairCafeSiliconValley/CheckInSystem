@@ -16,6 +16,7 @@ import AssignFixer from "../components/AssignFixer";
 import ClaimResultBanner from "../components/ClaimResultBanner";
 import { CATEGORIES, CANCEL_REASONS } from "../lib/constants";
 import { isTextablePhone } from "../lib/textMessage";
+import { WEIGHT_RANGE_MESSAGE, isValidWeight, parseWeight } from "../lib/weight";
 import {
   fetchVisitorDetail,
   updateAttendee,
@@ -26,12 +27,18 @@ import {
   fetchWorkOrderClaim,
 } from "../lib/store";
 
-// Blank weight means "not weighed" — store NULL rather than 0. Anything
-// unparseable also becomes NULL so NaN can never reach the numeric column.
-function parseWeight(v) {
-  if (v === "" || v == null) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
+// A weight the database would refuse. Kept apart from other failed saves so the
+// desk is told to fix the weight, not to check the connection.
+class WeightError extends Error {
+  constructor(itemName) {
+    super();
+    this.itemName = itemName || "an item";
+    this.message = this.describe();
+  }
+
+  describe(outcome = "") {
+    return `Couldn't save the weight of ${this.itemName}${outcome}. ${WEIGHT_RANGE_MESSAGE}`;
+  }
 }
 
 // An item's editable fields as they would be written to work_orders.
@@ -78,6 +85,9 @@ export default function CoordinatorVisitorDetail({
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
+  // Set while a save has failed: { message, canLeave }. canLeave offers a way
+  // back to the queue when it was leaving that failed to save.
+  const [saveError, setSaveError] = useState(null);
 
   // Editable visitor fields
   const [attFirstName, setAttFirstName] = useState("");
@@ -263,24 +273,43 @@ export default function CoordinatorVisitorDetail({
     }));
   };
 
-  // Save only attendee fields (on blur of any attendee text input)
+  const failSave = (err, { outcome = "", canLeave = false } = {}) => {
+    console.error("Failed to save:", err);
+    setSaved(false);
+    setSaveError({
+      message:
+        err instanceof WeightError
+          ? err.describe(outcome)
+          : `Couldn't save your changes${outcome}. Check your connection and try again.`,
+      canLeave,
+    });
+  };
+
+  const writeAttendee = () =>
+    updateAttendee(attendeeId, {
+      first_name: attFirstNameRef.current.trim(),
+      last_name: attLastNameRef.current.trim(),
+      email: attEmailRef.current.trim() || null,
+      phone: attPhoneRef.current.trim() || null,
+      zip_code: attZipCodeRef.current.trim(),
+    });
+
+  // Save only attendee fields (on blur of any attendee text input). After a
+  // failed save, any later one retries everything, so "Saved" never hides an
+  // edit that is still unsaved.
   const saveAttendee = async () => {
     try {
-      await updateAttendee(attendeeId, {
-        first_name: attFirstNameRef.current.trim(),
-        last_name: attLastNameRef.current.trim(),
-        email: attEmailRef.current.trim() || null,
-        phone: attPhoneRef.current.trim() || null,
-        zip_code: attZipCodeRef.current.trim(),
-      });
+      if (saveError) await saveAll();
+      else await writeAttendee();
       showSaved();
     } catch (err) {
-      console.error("Failed to save attendee:", err);
+      failSave(err);
     }
   };
 
   // Writes only the fields of one item edited here since they were loaded or
-  // last saved (see itemSavedRef). Returns whether anything was written.
+  // last saved (see itemSavedRef). Returns whether anything was written. An
+  // invalid weight is left out and reported after the other fields are saved.
   const saveItemChanges = async (woId) => {
     const e = itemEditsRef.current[woId];
     if (!e) return false;
@@ -290,41 +319,55 @@ export default function CoordinatorVisitorDetail({
     for (const [field, value] of Object.entries(next)) {
       if (value !== saved[field]) changes[field] = value;
     }
-    if (Object.keys(changes).length === 0) return false;
-    await updateWorkOrder(woId, changes);
-    itemSavedRef.current[woId] = { ...saved, ...changes };
-    return true;
+    const badWeight = "weight_kg" in changes && !isValidWeight(changes.weight_kg);
+    if (badWeight) delete changes.weight_kg;
+    const changed = Object.keys(changes).length > 0;
+    if (changed) {
+      await updateWorkOrder(woId, changes);
+      itemSavedRef.current[woId] = { ...saved, ...changes };
+    }
+    if (badWeight) throw new WeightError(next.item_name);
+    return changed;
   };
 
   // Save only a single work order (on blur or category change)
   const saveWorkOrder = async (woId) => {
     try {
-      if (await saveItemChanges(woId)) showSaved();
+      if (saveError) {
+        await saveAll();
+        showSaved();
+      } else if (await saveItemChanges(woId)) showSaved();
     } catch (err) {
-      console.error("Failed to save work order:", err);
+      failSave(err);
     }
   };
 
-  // Save everything — used by Approve & Print and back navigation
+  // Save everything — used before printing, assigning, adding an item and going
+  // back. Rejects if anything wasn't saved, so the caller must not carry on as
+  // if it was. An invalid weight doesn't keep the other items from saving.
   const saveAll = async () => {
-    try {
-      await updateAttendee(attendeeId, {
-        first_name: attFirstNameRef.current.trim(),
-        last_name: attLastNameRef.current.trim(),
-        email: attEmailRef.current.trim() || null,
-        phone: attPhoneRef.current.trim() || null,
-        zip_code: attZipCodeRef.current.trim(),
-      });
-      for (const wo of ordersRef.current) {
+    await writeAttendee();
+    let weightError = null;
+    for (const wo of ordersRef.current) {
+      try {
         await saveItemChanges(wo.id);
+      } catch (err) {
+        if (!(err instanceof WeightError)) throw err;
+        weightError ??= err;
       }
-    } catch (err) {
-      console.error("Failed to save:", err);
     }
+    if (weightError) throw weightError;
+    setSaveError(null);
   };
 
   const saveAndGoBack = async () => {
-    await saveAll();
+    try {
+      await saveAll();
+    } catch (err) {
+      setLeaving(null);
+      failSave(err, { canLeave: true });
+      return;
+    }
     onBack();
   };
 
@@ -357,25 +400,49 @@ export default function CoordinatorVisitorDetail({
     await loadData();
   };
 
+  // The preview reads the items back from the database, so opening it after a
+  // failed save would print tickets without what was just typed (issue #62: a
+  // ticket with no category).
+  const saveThenPrint = async (ids) => {
+    try {
+      await saveAll();
+    } catch (err) {
+      failSave(err, { outcome: ", so nothing was printed" });
+      return;
+    }
+    try {
+      await onPrint(attendeeId, ids);
+    } catch (err) {
+      console.error("Failed to load print data:", err);
+      setSaveError({
+        message:
+          "Couldn't load the ticket, so nothing was printed. Check your connection and try again.",
+        canLeave: false,
+      });
+    }
+  };
+
   // Previews only the items approved here, so tickets already on the board
   // aren't printed twice when an item is added after the first print. The items
   // stay Submitted until Print is pressed on the preview (see PrintTickets).
-  const approveAndPrint = async () => {
-    await saveAll();
-    const approved = orders.filter((wo) => wo.status === "pending").map((wo) => wo.id);
-    onPrint(attendeeId, approved);
-  };
+  const approveAndPrint = () =>
+    saveThenPrint(orders.filter((wo) => wo.status === "pending").map((wo) => wo.id));
 
-  // Both reprints save first: the usual reason to reprint is a correction just
-  // typed, and the preview reads the item back from the database.
-  const reprintOne = async (woId) => {
-    await saveAll();
-    onPrint(attendeeId, [woId]);
-  };
+  // Both reprints save first too: the usual reason to reprint is a correction
+  // just typed.
+  const reprintOne = (woId) => saveThenPrint([woId]);
+  const reprintAll = () => saveThenPrint();
 
-  const reprintAll = async () => {
-    await saveAll();
-    onPrint(attendeeId);
+  // For the desk's one-click changes, which have no form to show an error in.
+  const saveChange = async (write) => {
+    try {
+      await write();
+    } catch (err) {
+      failSave(err);
+      return;
+    }
+    setSaveError(null);
+    await loadData();
   };
 
   const setOrderOutcome = async (woId, outcome, notFixedReason = null, notFixedNote = null) => {
@@ -389,6 +456,7 @@ export default function CoordinatorVisitorDetail({
     };
     if (e?.fixer_name?.trim()) updates.fixer_name = e.fixer_name.trim();
     await updateWorkOrder(woId, updates);
+    setSaveError(null);
     closeAction();
     await loadData();
   };
@@ -396,17 +464,17 @@ export default function CoordinatorVisitorDetail({
   // Cancel is available at any point before an outcome is recorded (pending,
   // pending_assignment or assigned). Canceled rows keep outcome=null; the why
   // lives in cancel_reason.
-  const cancelOrder = async (woId, reason, note = null) => {
-    await updateWorkOrder(woId, {
-      status: "canceled",
-      outcome: null,
-      cancel_reason: reason,
-      cancel_note: note?.trim() || null,
-      completed_at: new Date().toISOString(),
+  const cancelOrder = (woId, reason, note = null) =>
+    saveChange(async () => {
+      await updateWorkOrder(woId, {
+        status: "canceled",
+        outcome: null,
+        cancel_reason: reason,
+        cancel_note: note?.trim() || null,
+        completed_at: new Date().toISOString(),
+      });
+      closeAction();
     });
-    closeAction();
-    await loadData();
-  };
 
   // The client was summoned but never came to the desk: put the item back on
   // the board. Clears the fixer and returns it to Checked-In, and supersedes
@@ -456,7 +524,10 @@ export default function CoordinatorVisitorDetail({
       console.error("Failed to assign item:", err);
       setAssignError({
         id: woId,
-        message: "Couldn't assign it. Please refresh and try again.",
+        message:
+          err instanceof WeightError
+            ? err.message
+            : "Couldn't assign it. Please refresh and try again.",
       });
     }
   };
@@ -467,19 +538,20 @@ export default function CoordinatorVisitorDetail({
   // assigned_at is cleared: the item is back to Checked-In (unclaimed), matching
   // what unclaim_work_order does. A blank assigned_at always means "not claimed"
   // (by a QR scan or a desk assign); recording an outcome never fills it in.
-  const editOutcome = async (woId) => {
+  const editOutcome = (woId) => {
     const wo = orders.find((o) => o.id === woId);
-    await updateWorkOrder(woId, {
-      status: wo?.printed_at ? "pending_assignment" : "pending",
-      outcome: null,
-      cancel_reason: null,
-      cancel_note: null,
-      not_fixed_reason: null,
-      not_fixed_note: null,
-      completed_at: null,
-      assigned_at: null,
-    });
-    await loadData();
+    return saveChange(() =>
+      updateWorkOrder(woId, {
+        status: wo?.printed_at ? "pending_assignment" : "pending",
+        outcome: null,
+        cancel_reason: null,
+        cancel_note: null,
+        not_fixed_reason: null,
+        not_fixed_note: null,
+        completed_at: null,
+        assigned_at: null,
+      }),
+    );
   };
 
   return (
@@ -552,6 +624,38 @@ export default function CoordinatorVisitorDetail({
         )}
       </div>
 
+      {/* Sticky: the button that failed may be far down a long page. */}
+      {saveError && (
+        <div
+          role="alert"
+          style={{
+            position: "sticky",
+            top: 8,
+            zIndex: 50,
+            padding: "10px 14px",
+            background: "#fef3f2",
+            border: "1px solid #fecdca",
+            borderRadius: "8px",
+            marginBottom: 16,
+            fontFamily: "'Outfit', sans-serif",
+            fontSize: "13px",
+            color: "#b42318",
+            lineHeight: 1.5,
+          }}
+        >
+          {saveError.message}
+          {saveError.canLeave && (
+            <Button
+              variant="outline"
+              onClick={onBack}
+              style={{ marginTop: 8, fontSize: "13px", padding: "8px 12px" }}
+            >
+              Back to Queue without saving
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Visitor info */}
       <Card style={{ marginBottom: 16 }}>
         <h3
@@ -621,10 +725,9 @@ export default function CoordinatorVisitorDetail({
         >
           <Checkbox
             checked={attendee.is_volunteer || false}
-            onChange={async (checked) => {
-              await updateAttendee(attendeeId, { is_volunteer: checked });
-              await loadData();
-            }}
+            onChange={(checked) =>
+              saveChange(() => updateAttendee(attendeeId, { is_volunteer: checked }))
+            }
             align="center"
             gap={8}
             style={{
